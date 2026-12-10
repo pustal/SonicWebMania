@@ -2,7 +2,7 @@
 
 # SonicWebMania
 
-**Version 3.3.0** · Sonic Mania for LG webOS TVs: the [RSDKv5](https://github.com/RSDKModding/RSDKv5-Decompilation)
+**Version 3.5.0** · Sonic Mania for LG webOS TVs: the [RSDKv5](https://github.com/RSDKModding/RSDKv5-Decompilation)
 and [Sonic Mania](https://github.com/RSDKModding/Sonic-Mania-Decompilation) decompilations, through their Plus
 forks ([RSDKv5-Decompilation-Plus](https://github.com/pustal/RSDKv5-Decompilation-Plus) and
 [Sonic-Mania-Decompilation-Plus](https://github.com/pustal/Sonic-Mania-Decompilation-Plus)), built as a
@@ -306,12 +306,22 @@ and install SonicWebMania from the list. Or download the `.ipk` from the
 [latest release](https://github.com/pustal/SonicWebMania/releases/latest) and install it
 with `ares-install` or webOS Dev Manager.
 
+### From 3.4.1 or earlier: a new app ID
+
+Since 3.5.0 the app's ID is `io.github.pustal.sonicwebmania` (it was `org.sonicwebmania.app`), as the webOS Homebrew Channel asks for IDs under a domain the author owns. The TV treats it as a new app, installed next to the old one. On its first start the new app moves the old one's data folder (game files, saves, settings) into its own when the TV lets it see that folder; otherwise upload the files again from the transfer page, or on a rooted TV move them yourself:
+
+```sh
+mv /media/developer/apps/usr/palm/applications/org.sonicwebmania.app/data /media/developer/apps/usr/palm/applications/io.github.pustal.sonicwebmania/
+```
+
+(before the new app's first start). Files on USB drives are found as before. Then remove the old app.
+
 ## Releasing
 
 `cmake --build build-webos --target webos-package` writes two files to `dist/`:
 
-- `org.sonicwebmania.app_<version>_arm.ipk`
-- `org.sonicwebmania.app.manifest.json`, the Homebrew Channel manifest (version, `.ipk`
+- `io.github.pustal.sonicwebmania_<version>_arm.ipk`
+- `io.github.pustal.sonicwebmania.manifest.json`, the Homebrew Channel manifest (version, `.ipk`
   name and its SHA-256)
 
 Attach both to a GitHub release tagged `v<version>`. The webos-repo entry reads the
@@ -334,7 +344,7 @@ git -C external/RSDKv5-Decompilation-Plus submodule update --init
 export WEBOS_SDK=$HOME/arm-webos-linux-gnueabi_sdk-buildroot
 npm install -g @webos-tools/cli    # for ares-package / ares-install
 
-scripts/build-webos.sh             # -> dist/org.sonicwebmania.app_<version>_arm.ipk
+scripts/build-webos.sh             # -> dist/io.github.pustal.sonicwebmania_<version>_arm.ipk
 ```
 
 Install with `ares-install dist/*.ipk` (or `cmake --build build-webos --target webos-install`,

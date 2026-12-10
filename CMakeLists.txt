@@ -11,7 +11,7 @@
 # See README.md for the full walkthrough.
 
 cmake_minimum_required(VERSION 3.21)
-project(SonicWebMania VERSION 3.4.1 LANGUAGES C CXX)
+project(SonicWebMania VERSION 3.5.0 LANGUAGES C CXX)
 
 set(SWM_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
 list(APPEND CMAKE_MODULE_PATH "${SWM_ROOT}/cmake")
@@ -32,7 +32,7 @@ else()
 endif()
 message(STATUS "SonicWebMania target: ${SWM_COMPILER_TARGET} (webOS: ${SWM_TARGET_WEBOS})")
 
-set(SWM_APP_ID "org.sonicwebmania.app" CACHE STRING "webOS application id")
+set(SWM_APP_ID "io.github.pustal.sonicwebmania" CACHE STRING "webOS application id")
 option(SWM_ENGINE_LOG "Let the engine write log.txt (off by default to spare TV storage)" OFF)
 
 # ---------------------------------------------------------------------------
