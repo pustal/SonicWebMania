@@ -5,6 +5,7 @@
 #include "RemoteInput.h"
 
 #include <array>
+#include <string>
 
 namespace swm
 {
@@ -145,6 +146,22 @@ MenuAction ToMenuAction(const SDL_Event &event)
 
 void ApplyPlatformHints()
 {
+#ifdef __WEBOS__
+    // Nintendo Switch Online SNES controllers can stall on the HIDAPI/evdev
+    // path on LG TVs. Use the classic Linux joystick interface and let the
+    // kernel handle this Bluetooth device. Keep HIDAPI available to other pads.
+    SDL_SetHintWithPriority(SDL_HINT_LINUX_JOYSTICK_CLASSIC, "1", SDL_HINT_DEFAULT);
+    SDL_SetHintWithPriority(SDL_HINT_WEBOS_HIDAPI_IGNORE_BLUETOOTH_DEVICES,
+                            "0x057e/0x2017", SDL_HINT_DEFAULT);
+
+    // SDL loads the bundled mappings during controller initialization.
+    // The engine can still load the player's own gamecontrollerdb.txt later.
+    if (char *basePath = SDL_GetBasePath()) {
+        const std::string mappingPath = std::string(basePath) + "gamecontrollerdb.txt";
+        SDL_free(basePath);
+        SDL_SetHintWithPriority(SDL_HINT_GAMECONTROLLERCONFIG_FILE, mappingPath.c_str(), SDL_HINT_DEFAULT);
+    }
+#endif
 #ifdef SDL_HINT_WEBOS_ACCESS_POLICY_KEYS_BACK
     // Deliver Back to the app instead of letting webOS treat it as "leave app".
     SDL_SetHint(SDL_HINT_WEBOS_ACCESS_POLICY_KEYS_BACK, "true");

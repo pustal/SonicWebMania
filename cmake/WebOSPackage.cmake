@@ -29,6 +29,7 @@ add_custom_target(webos-stage
     COMMAND "${CMAKE_COMMAND}" -E copy "${CMAKE_CURRENT_BINARY_DIR}/appinfo.json" "${SWM_IPK_STAGE}/"
     COMMAND "${CMAKE_COMMAND}" -E copy "${SWM_ROOT}/webos/icon.png" "${SWM_ROOT}/webos/largeIcon.png" "${SWM_IPK_STAGE}/"
     COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:RetroEngine>" "${SWM_IPK_STAGE}/bin/SonicWebMania"
+    COMMAND "${CMAKE_COMMAND}" -E copy "${SWM_ROOT}/webos/gamecontrollerdb.txt" "${SWM_IPK_STAGE}/bin/"
     COMMAND "${CMAKE_STRIP}" --strip-unneeded "${SWM_IPK_STAGE}/bin/SonicWebMania"
     COMMAND "${CMAKE_COMMAND}" -E copy "${SWM_SDL2_RUNTIME_LIBRARY}" "${SWM_IPK_STAGE}/lib/"
     COMMAND "${CMAKE_STRIP}" --strip-unneeded "${SWM_IPK_STAGE}/lib/libSDL2-2.0.so.0"
