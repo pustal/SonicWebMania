@@ -37,6 +37,7 @@ class Storage;
 class ModLibrary;
 class RetroLibrary;
 class SettingsChannel;
+class AudioVolumes;
 
 /** Snapshot of what the server is doing, for the TV screens to display. */
 struct TransferStatus {
@@ -92,7 +93,7 @@ public:
      * @param settings Where the page's settings changes go, for the engine to
      *                 apply on its thread (see SettingsChannel.h).
      */
-    TransferServer(Storage &storage, SettingsChannel &settings, const RetroLibrary &retro, const ModLibrary &mods, std::string pin);
+    TransferServer(Storage &storage, SettingsChannel &settings, AudioVolumes &volumes, const RetroLibrary &retro, const ModLibrary &mods, std::string pin);
     ~TransferServer();
 
     TransferServer(const TransferServer &)            = delete;
@@ -189,6 +190,7 @@ private:
 
     Storage &storage_;
     SettingsChannel &settings_;
+    AudioVolumes &volumes_;
     const RetroLibrary &retro_;
     const ModLibrary &mods_;
     const std::string pin_;

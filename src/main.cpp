@@ -30,6 +30,7 @@
 #include <GameMain.h>
 #undef EngineInfo
 
+#include "port/AudioVolumes.h"
 #include "port/IniEdit.h"
 #include "port/ModLibrary.h"
 #include "port/NetInfo.h"
@@ -55,6 +56,10 @@
 #if !RETRO_USE_PLUS
 #error "SonicWebMania needs the engine's Plus module: RETRO_PLUS, RETRO_MOD_LOADER and RETRO_REVISION 3 (see CMakeLists.txt)"
 #endif
+
+// The engine uses this game ID internally in Plus.cpp; expose it to this port
+// until the Plus platform API provides a public accessor.
+namespace RSDK { namespace Plus { const std::string &CurrentGameId(); } }
 
 namespace
 {
@@ -130,6 +135,9 @@ swm::OriginsState ToOriginsState(const RSDK::Plus::OriginsAudioStatus &status)
 /** What the engine's callbacks (plain function pointers) reach. */
 struct Session {
     swm::SettingsChannel *settings = nullptr;
+    swm::AudioVolumes *volumes = nullptr;
+    int appliedVolumeGame = -1;
+    swm::AudioVolume appliedVolume;
     swm::TransferServer *server    = nullptr;
     const swm::RetroLibrary *retro = nullptr;
     std::string maniaPack;                  ///< Sonic Mania's pack this session ("" without it).
@@ -183,6 +191,22 @@ void OnEngineFrame()
     if (session.settings->TakeRequest(&requested))
         RSDK::Plus::ApplySettings(ToPlusSettings(requested));
     session.settings->Publish(ToGameSettings(RSDK::Plus::CurrentSettings()));
+
+    const int game = swm::AudioVolumes::Index(RSDK::Plus::CurrentGameId());
+    swm::AudioVolume volume;
+    if (session.volumes->Get(game, volume) && (game != session.appliedVolumeGame || !(volume == session.appliedVolume))) {
+        // The SDL audio callback reads these values while mixing; change both
+        // together on the engine thread with the device locked.
+        const auto device = RSDK::AudioDevice::device;
+        if (device)
+            SDL_LockAudioDevice(device);
+        RSDK::engine.streamVolume = static_cast<float>(volume.music) / 100.0f;
+        RSDK::engine.soundFXVolume = static_cast<float>(volume.effects) / 100.0f;
+        if (device)
+            SDL_UnlockAudioDevice(device);
+        session.appliedVolumeGame = game;
+        session.appliedVolume = volume;
+    }
 
     // A conversion wrote new packs, which the engine now reads: the page must leave them alone.
     const bool converting = RSDK::Plus::GetOriginsAudioStatus().running || RSDK::Plus::GetOriginsVideoStatus().running;
@@ -287,7 +311,9 @@ int32 main(int32 argc, char *argv[])
 
     swm::SettingsChannel settings(swm::ReadSavedSettings(storage));
     session.settings = &settings;
-    swm::TransferServer server(storage, settings, retro, mods, swm::GeneratePin());
+    swm::AudioVolumes volumes(storage.PathFor("AudioVolumes.ini"), storage.PathFor("Settings.ini"));
+    session.volumes = &volumes;
+    swm::TransferServer server(storage, settings, volumes, retro, mods, swm::GeneratePin());
     swm::OriginsHooks audio, video;
     audio.fileNames.assign(std::begin(RSDK::Plus::kOriginsAudioFileNames), std::end(RSDK::Plus::kOriginsAudioFileNames));
     audio.packSuffix = swm::TransferServer::kOriginsPackSuffix;

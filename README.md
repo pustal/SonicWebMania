@@ -107,6 +107,7 @@ the remote are held for at least a frame, so the game never misses a short press
 - **Clean up** removes what interrupted uploads, moves and Sonic CD conversions leave
   behind (`.part` and `.conv` files, on the TV and the drives). The app keeps no cache;
   files waiting for the next start are left alone.
+- **Game audio volume**: select Sonic Mania, Sonic 1, Sonic 2, Sonic CD or Sonic Nexus on the transfer page and set music and effects separately (0–100%). Save to apply the selected game's profile without restarting; the profiles are kept in `AudioVolumes.ini` in the app data folder. Until the first profile is saved, existing engine audio settings are untouched. Reset restores the initial audio settings.
 - **Settings**: the Plus DLC and the retro games' audio settings, the same as in the Plus
   menu's Settings page. A change applies right away (the Plus DLC restarts the game; the
   audio settings apply the next time a retro game starts).
