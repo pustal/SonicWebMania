@@ -90,6 +90,24 @@
       <p id="save-message"></p>
     </section>
 
+    <section id="audio-volume-section">
+      <h2>Game audio volume</h2>
+      <p class="dim">Choose a game and adjust its music and sound effects independently. Saving applies the profile to the running game without a restart.</p>
+      <p><label>Game <select id="volume-game">
+        <option value="mania">Sonic Mania</option>
+        <option value="sonic1">Sonic the Hedgehog</option>
+        <option value="sonic2">Sonic the Hedgehog 2</option>
+        <option value="soniccd">Sonic CD</option>
+        <option value="nexus">Sonic Nexus</option>
+      </select></label></p>
+      <p><label>Music <input id="volume-music" type="range" min="0" max="100" step="1" value="80" disabled>
+        <output id="volume-music-value">80%</output></label></p>
+      <p><label>Sound effects <input id="volume-effects" type="range" min="0" max="100" step="1" value="100" disabled>
+        <output id="volume-effects-value">100%</output></label></p>
+      <p><button id="volume-save" disabled>Save volumes</button> <button id="volume-reset" disabled>Reset to defaults</button></p>
+      <p id="volume-message" role="status"></p>
+    </section>
+
     <section id="retro-section">
       <h2>Retro games (Sonic 1, 2 and CD)</h2>
       <p class="dim">Played from your own data packs, and chosen on the TV in the Plus menu (press BACK, then Games).
@@ -1488,12 +1506,75 @@ for (const kind of /** @type {OriginsKind[]} */ (['audio', 'videos'])) {
   });
 }
 
+const volumeGame = /** @type {HTMLSelectElement} */ (byId('volume-game'));
+const musicVolume = /** @type {HTMLInputElement} */ (byId('volume-music'));
+const effectsVolume = /** @type {HTMLInputElement} */ (byId('volume-effects'));
+const volumeSave = /** @type {HTMLButtonElement} */ (byId('volume-save'));
+const volumeReset = /** @type {HTMLButtonElement} */ (byId('volume-reset'));
+let volumeDefaults = { music: 80, effects: 100 };
+let volumeRequest = 0;
+
+function showVolumeValues() {
+  byId('volume-music-value').textContent = musicVolume.value + '%';
+  byId('volume-effects-value').textContent = effectsVolume.value + '%';
+}
+function enableVolumeControls(enabled) {
+  musicVolume.disabled = effectsVolume.disabled = volumeSave.disabled = volumeReset.disabled = !enabled;
+}
+function volumeMessage(message, ok) {
+  byId('volume-message').textContent = message;
+  byId('volume-message').className = ok ? 'ok' : 'warn';
+}
+async function loadVolumes() {
+  const request = ++volumeRequest;
+  enableVolumeControls(false);
+  try {
+    const response = await api('/api/audio-volume?game=' + encodeURIComponent(volumeGame.value));
+    if (!response.ok) throw new Error(await response.text());
+    const profile = await response.json();
+    if (request !== volumeRequest) return;
+    musicVolume.value = String(profile.music);
+    effectsVolume.value = String(profile.effects);
+    volumeDefaults = { music: profile.defaultMusic, effects: profile.defaultEffects };
+    showVolumeValues();
+    enableVolumeControls(true);
+    volumeMessage('', true);
+  } catch (error) {
+    if (request === volumeRequest) volumeMessage(String(error), false);
+  }
+}
+async function saveVolumes() {
+  const game = volumeGame.value;
+  enableVolumeControls(false);
+  volumeGame.disabled = true;
+  try {
+    const response = await api('/api/audio-volume?game=' + encodeURIComponent(game)
+      + '&music=' + musicVolume.value + '&effects=' + effectsVolume.value, { method: 'PUT' });
+    volumeMessage(await response.text(), response.ok);
+  } catch (error) {
+    volumeMessage(String(error), false);
+  } finally {
+    volumeGame.disabled = false;
+    enableVolumeControls(true);
+  }
+}
+volumeGame.addEventListener('change', () => { loadVolumes(); });
+musicVolume.addEventListener('input', showVolumeValues);
+effectsVolume.addEventListener('input', showVolumeValues);
+volumeSave.addEventListener('click', () => { saveVolumes(); });
+volumeReset.addEventListener('click', () => {
+  musicVolume.value = String(volumeDefaults.music);
+  effectsVolume.value = String(volumeDefaults.effects);
+  showVolumeValues();
+  saveVolumes();
+});
+
 byId('pin-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const input = /** @type {HTMLInputElement} */ (byId('pin-input'));
   sessionStorage.setItem(PIN_KEY, input.value.trim());
   try {
-    await Promise.all([refreshStatus(), refreshFiles(), refreshRetro(), refreshCleanup()]);
+    await Promise.all([refreshStatus(), refreshFiles(), refreshRetro(), refreshCleanup(), loadVolumes()]);
     await Promise.all([refreshMods(), refreshAllOrigins()]); // After the drives (refreshRetro), which name where each is.
   } catch (error) {
     // showPinForm() already explained a wrong PIN.
@@ -1571,7 +1652,7 @@ byId('mod-folder').addEventListener('change', (event) => {
 byId('mod-stop').addEventListener('click', () => { modStopRequested = true; });
 
 if (pin()) {
-  Promise.all([refreshStatus(), refreshFiles(), refreshRetro(), refreshCleanup()])
+  Promise.all([refreshStatus(), refreshFiles(), refreshRetro(), refreshCleanup(), loadVolumes()])
     .then(() => Promise.all([refreshMods(), refreshAllOrigins()])).catch(() => undefined);
 }
 setInterval(() => {

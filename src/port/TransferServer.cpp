@@ -48,6 +48,7 @@
 #include "NetInfo.h"
 #include "PortInfo.h"
 #include "SettingsChannel.h"
+#include "AudioVolumes.h"
 #include "RetroGames.h"
 #include "RsdkPack.h"
 #include "Storage.h"
@@ -449,9 +450,9 @@ std::string GeneratePin()
     return buffer;
 }
 
-TransferServer::TransferServer(Storage &storage, SettingsChannel &settings, const RetroLibrary &retro, const ModLibrary &mods,
+TransferServer::TransferServer(Storage &storage, SettingsChannel &settings, AudioVolumes &volumes, const RetroLibrary &retro, const ModLibrary &mods,
                                std::string pin)
-    : storage_(storage), settings_(settings), retro_(retro), mods_(mods), pin_(std::move(pin))
+    : storage_(storage), settings_(settings), volumes_(volumes), retro_(retro), mods_(mods), pin_(std::move(pin))
 {
 }
 
@@ -832,6 +833,38 @@ void TransferServer::RegisterRoutes()
         settings_.Request(changed);
         PublishEvent(message);
         res.set_content("saved", kTextType);
+    });
+
+    // The global PIN check also protects these per-game settings routes.
+    server.Get("/api/audio-volume", [this](const httplib::Request &req, httplib::Response &res) {
+        const int game = AudioVolumes::Index(req.get_param_value("game"));
+        if (game < 0)
+            return Fail(res, 400, "Unknown game.");
+        AudioVolume value;
+        volumes_.Get(game, value);
+        const AudioVolume defaults = volumes_.Defaults();
+        std::ostringstream json;
+        json << "{\"music\":" << value.music << ",\"effects\":" << value.effects
+             << ",\"defaultMusic\":" << defaults.music << ",\"defaultEffects\":" << defaults.effects << "}";
+        res.set_content(json.str(), kJsonType);
+    });
+
+    server.Put("/api/audio-volume", [this](const httplib::Request &req, httplib::Response &res) {
+        const int game = AudioVolumes::Index(req.get_param_value("game"));
+        const auto percent = [&req](const char *key) {
+            const std::string value = req.get_param_value(key);
+            if (value.empty() || value.size() > 3 || value.find_first_not_of("0123456789") != std::string::npos)
+                return -1;
+            const int parsed = std::stoi(value);
+            return parsed <= 100 ? parsed : -1;
+        };
+        const AudioVolume volume{ percent("music"), percent("effects") };
+        if (game < 0 || volume.music < 0 || volume.effects < 0)
+            return Fail(res, 400, "Choose a known game and two volume values from 0 to 100.");
+        std::string error;
+        if (!volumes_.Set(game, volume, &error))
+            return Fail(res, 500, error.empty() ? "Could not save audio volume." : error);
+        res.set_content("Volume saved.", kTextType);
     });
 
     RegisterRetroRoutes();
