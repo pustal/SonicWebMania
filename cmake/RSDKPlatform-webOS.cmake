@@ -18,7 +18,14 @@ set(RETRO_SUBSYSTEM "SDL2" CACHE STRING "The subsystem to use" FORCE)
 
 # Our launcher (src/main.cpp) replaces the engine's main().
 list(REMOVE_ITEM RETRO_FILES RSDKv5/main.cpp)
+if(SWM_ORIGINS_AUDIO_TEST_FIX)
+    list(TRANSFORM RETRO_FILES REPLACE "^RSDKv5/" "${SWM_RSDK_OVERLAY}/RSDKv5/")
+endif()
 add_executable(RetroEngine ${RETRO_FILES} "${SWM_ROOT}/src/main.cpp")
+
+if(SWM_ORIGINS_AUDIO_TEST_FIX)
+    target_include_directories(RetroEngine BEFORE PRIVATE "${SWM_RSDK_OVERLAY}/RSDKv5")
+endif()
 
 target_compile_definitions(RetroEngine PRIVATE
     $<$<BOOL:${SWM_TARGET_WEBOS}>:SWM_TARGET_WEBOS=1>
