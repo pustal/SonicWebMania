@@ -51,3 +51,6 @@ if(SWM_TARGET_WEBOS)
         INSTALL_RPATH "\$ORIGIN/../lib"
     )
 endif()
+
+# Origins sound extension compatibility; can share the audio test overlay.
+include(OriginsSfxExtensionPatch)
