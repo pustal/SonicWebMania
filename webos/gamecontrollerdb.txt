@@ -1,0 +1,5 @@
+# Nintendo Switch Online SNES Controller (Bluetooth 057e:2017).
+# The classic Linux joystick interface may expose only the device name.
+# Button layout follows SDL's Nintendo SNES Linux mapping.
+050000007e0500001720000001000000,Nintendo Switch Online SNES Controller,a:b0,b:b1,back:b8,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,leftshoulder:b4,lefttrigger:b6,rightshoulder:b5,righttrigger:b7,start:b9,x:b3,y:b2,platform:webOS,
+00000000534e455320436f6e74726f00,Nintendo Switch Online SNES Controller,a:b0,b:b1,back:b8,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,leftshoulder:b4,lefttrigger:b6,rightshoulder:b5,righttrigger:b7,start:b9,x:b3,y:b2,platform:webOS,

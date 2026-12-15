@@ -400,3 +400,16 @@ apply to the whole repository. Builds must keep the Plus DLC off by default, may
 or used for profit, and may not include game assets.
 
 Sonic Mania, Sonic the Hedgehog, Sonic CD and Sonic Origins are trademarks of SEGA. This project is not affiliated with SEGA.
+
+### Nintendo Switch Online SNES controller on webOS
+
+The webOS build includes a mapping and the classic Linux joystick workaround for the Bluetooth SNES controller. Once RSDK assigns a pad to a player, SonicWebMania also attempts to set its matching player LED (1–4) through the public Luna Bluetooth HID API. This is best-effort, and does not change the TV firmware or require root in the game.
+
+Some LG MediaTek Bluedroid firmware sends the wrong HID report type from this API. On these TVs, the LEDs require a separate system-level compatibility fix (see [Homebrew Channel proposal](https://github.com/RF1705/webos-homebrew-channel/pull/1)); game input remains independent of that fix. The game only sends to a matching Bluetooth Nintendo VID/PID and input handler, never to the Magic Remote or an unrelated pad.
+
+The report builder and input-device matching can be tested on a Linux host without SDL or the game data:
+
+```sh
+c++ -std=c++17 -Wall -Wextra -Wpedantic -Isrc/port tests/webos-player-leds.cpp src/port/WebOSPlayerLeds.cpp -o /tmp/swm-player-leds-test
+/tmp/swm-player-leds-test
+```
