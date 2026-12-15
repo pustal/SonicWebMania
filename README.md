@@ -400,3 +400,7 @@ apply to the whole repository. Builds must keep the Plus DLC off by default, may
 or used for profit, and may not include game assets.
 
 Sonic Mania, Sonic the Hedgehog, Sonic CD and Sonic Origins are trademarks of SEGA. This project is not affiliated with SEGA.
+
+### Sonic Origins sound effect compatibility
+
+Some Origins game configurations (notably Sonic 2) request sound effects with an `.ogg` suffix, but the converter stores HCA effects under `.wav` names. The engine now falls back to the corresponding WAV name in the active converted Origins audio pack if the exact requested name is unavailable. Existing converted audio packs work without reconversion. Music, classic audio, and Sonic Mania playback are unchanged. The patch is applied to a private build-directory source overlay, not the RSDK submodule, and can be disabled with `-DSWM_ORIGINS_SFX_EXTENSION_FIX=OFF`.

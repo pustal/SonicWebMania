@@ -1,0 +1,29 @@
+diff --git a/RSDKv5/RSDK/Plus/PlusAudio.cpp b/RSDKv5/RSDK/Plus/PlusAudio.cpp
+--- a/RSDKv5/RSDK/Plus/PlusAudio.cpp
++++ b/RSDKv5/RSDK/Plus/PlusAudio.cpp
+@@ -321,6 +321,25 @@
+     // The game's own packs, or a Mania file of the same name, need nothing.
+     if (FindDataFileSource(("Data/SoundFX/" + retro).c_str()) != DATAFILE_SOURCE_NONE)
+         return false;
++    // Origins' converter stores HCA effects under .wav names even when the
++    // game's GameConfig.bin asks for .ogg (notably Sonic 2). The decoder
++    // detects HCA by its signature, so the extension is only a lookup key.
++    // Prefer exact names above, then an alias in the active Origins pack,
++    // before considering Sonic Mania replacements. Do not use a retired pack.
++    const RetroGame *game = FindRetroGame(CurrentGameId());
++    if (game && game->HasOriginsAudio() && !plus.audioPackRetired) {
++        const size_t dot = retro.find_last_of('.');
++        if (dot != std::string::npos && SameName(retro.substr(dot), ".ogg")) {
++            const std::string alias = retro.substr(0, dot) + ".wav";
++            const std::string fullPath = "Data/SoundFX/" + alias;
++            if (FindDataFileSource(fullPath.c_str()) == DATAFILE_SOURCE_GAME
++                && PackContains(game->originsAudio.path, fullPath)
++                && CopyOut(alias, out, outSize)) {
++                PrintLog(PRINT_NORMAL, "[Plus] Origins sound alias %s -> %s", retro.c_str(), alias.c_str());
++                return true;
++            }
++        }
++    }
+     // The stand-in may come from either pack: Amy's hammer jump is the jump
+     // sound, which the earlier releases' pack has too.
+     for (const SfxStandIn &entry : kSfxStandIns) {
