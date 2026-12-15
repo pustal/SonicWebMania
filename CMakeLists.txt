@@ -153,6 +153,9 @@ add_library(swm_port STATIC
     src/port/UsbDrives.cpp
     "${SWM_GENERATED_DIR}/WebPage.generated.h"
 )
+if(SWM_TARGET_WEBOS)
+    target_sources(swm_port PRIVATE src/port/WebOSPlayerLeds.cpp)
+endif()
 target_compile_features(swm_port PUBLIC cxx_std_17)
 set_target_properties(swm_port PROPERTIES CXX_EXTENSIONS OFF)
 target_include_directories(swm_port

@@ -41,6 +41,9 @@
 #include "port/SetupScreen.h"
 #include "port/Storage.h"
 #include "port/TransferServer.h"
+#ifdef SWM_TARGET_WEBOS
+#include "port/WebOSPlayerLeds.h"
+#endif
 
 #include <unistd.h>
 
@@ -175,9 +178,47 @@ std::vector<std::string> PacksInUse(const std::string &maniaPack, const swm::Ret
  * the remote's mapping, then a settings change asked for on the web page,
  * then the settings as they are now, for the page to show.
  */
+#if defined(SWM_TARGET_WEBOS) && RETRO_INPUTDEVICE_SDL2
+// Read the actual engine assignment, not SDL's enumeration order. The Plus
+// menu and auto-assignment can change it during a session.
+void UpdatePlayerLeds()
+{
+    static Uint32 nextUpdate = 0;
+    const Uint32 now = SDL_GetTicks();
+    if (nextUpdate && !SDL_TICKS_PASSED(now, nextUpdate))
+        return;
+    nextUpdate = now + 250;
+    std::vector<swm::WebOSPlayerLeds::Pad> pads;
+    for (int32 i = 0; i < RSDK::inputDeviceCount; ++i) {
+        auto *device = RSDK::inputDeviceList[i];
+        if (!device || !device->active || device->disabled ||
+            ((device->gamepadType >> 16) & 0xff) != RSDK::DEVICE_API_SDL2)
+            continue;
+        auto *pad = static_cast<RSDK::SKU::InputDeviceSDL *>(device)->controllerPtr;
+        if (!pad || !SDL_GameControllerGetAttached(pad))
+            continue;
+        const char *path = SDL_GameControllerPath(pad);
+        if (!path)
+            continue;
+        unsigned player = 0;
+        for (int32 slot = 0; slot < PLAYER_COUNT; ++slot) {
+            if (static_cast<uint32>(RSDK::inputSlots[slot]) == device->id) {
+                player = static_cast<unsigned>(slot + 1);
+                break;
+            }
+        }
+        pads.push_back({ SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)), path, player });
+    }
+    swm::WebOSPlayerLeds::Update(pads);
+}
+#endif
+
 void OnEngineFrame()
 {
     swm::PortRuntime::Instance().OnFrame(RSDK::Plus::MenuOpen());
+#if defined(SWM_TARGET_WEBOS) && RETRO_INPUTDEVICE_SDL2
+    UpdatePlayerLeds();
+#endif
 
     swm::GameSettings requested;
     if (session.settings->TakeRequest(&requested))
@@ -340,6 +381,9 @@ int32 main(int32 argc, char *argv[])
     std::fflush(stdout);
 
     const int32 exitCode = RunEngine(argc, argv);
+#ifdef SWM_TARGET_WEBOS
+    swm::WebOSPlayerLeds::Stop();
+#endif
     server.Stop();
 
     if (session.restartRequested) {
