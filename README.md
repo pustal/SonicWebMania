@@ -400,3 +400,13 @@ apply to the whole repository. Builds must keep the Plus DLC off by default, may
 or used for profit, and may not include game assets.
 
 Sonic Mania, Sonic the Hedgehog, Sonic CD and Sonic Origins are trademarks of SEGA. This project is not affiliated with SEGA.
+
+### Experimental Sonic Origins audio balance
+
+This branch applies a small patch to a private build-directory copy of the pinned RSDK source, without changing the engine submodule. The build requires the standard `patch` utility. Disable it with `-DSWM_ORIGINS_AUDIO_TEST_FIX=OFF` for comparison.
+
+The converter reads the ACB sheet volume and static sequence command 0x0057, using an experimental linear raw/100 interpretation. It preserves those gains in a versioned HCA trailer, and retains stereo for newly converted two-channel effects. Existing HCA packs still work with the old gains and mono path. Unknown, malformed and randomized gain commands keep the old behavior. This is not a full CRIWARE runtime: multiple-track cues, AISACs, runtime category gain and the exact compact parameter curve are not reproduced.
+
+After installing a test build, run **Convert Sonic Origins audio** again using the original ACB/AWB files; the old converted pack lacks the metadata. Use the original engine volume settings at 100% for music and effects when comparing Green Hill's music, waterfalls, rings and jumps against Origins. The engine's existing volume controls still multiply the authored gain. Classic WAV/Ogg and Sonic Mania audio are unchanged.
+
+Host-side metadata test: `c++ -std=c++17 -Wall -Wextra -Wpedantic -Ipatches tests/origins-gain.cpp -o /tmp/origins-gain-test && /tmp/origins-gain-test`.

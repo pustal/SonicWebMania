@@ -1,0 +1,338 @@
+diff --git a/RSDKv5/RSDK/Plus/PlusOrigins.cpp b/RSDKv5/RSDK/Plus/PlusOrigins.cpp
+--- a/RSDKv5/RSDK/Plus/PlusOrigins.cpp
++++ b/RSDKv5/RSDK/Plus/PlusOrigins.cpp
+@@ -34,6 +34,8 @@
+ 
+ #include "PlusOriginsTable.hpp"
+ #include "clHCA/clhca.h"
++#include "../Audio/OriginsGain.hpp"
++#include <tuple>
+ 
+ #include <atomic>
+ #include <functional>
+@@ -339,6 +341,7 @@
+ struct AcbWave {
+     bool streamed = false;
+     uint32 id     = 0;
++    uint32 gainCode = SWMOriginsGain::Unknown;
+ };
+ 
+ /**
+@@ -379,6 +382,15 @@
+         table("SequenceTable", &sequences);
+         table("TrackTable", &tracks);
+         table("TrackEventTable", &events);
++        // Origins uses SeqCommandTable. Some ACB revisions spell it out.
++        if (!table("SeqCommandTable", &sequenceCommands))
++            table("SequenceCommandTable", &sequenceCommands);
++        UtfValue volume;
++        if (header.Get(0, "AcbVolume", &volume)) {
++            const uint32 bits = (uint32)volume.integer;
++            static_assert(sizeof(sheetGain) == sizeof(bits), "ACB float must be 32-bit");
++            memcpy(&sheetGain, &bits, sizeof(bits));
++        }
+ 
+         size_t memoryAwb = 0;
+         if (header.DataOffset(0, "AwbFile", &memoryAwb)) {
+@@ -418,7 +430,17 @@
+                 return false;
+             const uint32 type  = (uint32)cues.Int(cue, "ReferenceType");
+             const uint32 index = (uint32)cues.Int(cue, "ReferenceIndex");
+-            return Reference(type, index, 0, out);
++            if (!Reference(type, index, 0, out))
++                return false;
++            // All inspected Origins cues use a sequence with a static gain.
++            // For unsupported graphs keep the original HCA playback behavior.
++            if (type == 3 && index < sequences.Rows()) {
++                const uint32 command = (uint32)sequences.Int(index, "CommandIndex", 0xFFFF);
++                ByteView data;
++                if (command < sequenceCommands.Rows() && sequenceCommands.Data(command, "Command", &data))
++                    out->gainCode = SWMOriginsGain::Cue(data.data, data.size, sheetGain);
++            }
++            return true;
+         }
+         return false;
+     }
+@@ -524,7 +546,8 @@
+     std::vector<uint8> bytes;
+     ByteView view;
+     uint64 key = 0;
+-    UtfTable cueNames, cues, synths, sequences, tracks, events, waves;
++    UtfTable cueNames, cues, synths, sequences, tracks, events, waves, sequenceCommands;
++    float sheetGain = 1.0f;
+     Afs2List memory, streamed;
+     std::unique_ptr<PackFile> awb;
+ };
+@@ -771,7 +794,8 @@
+     // Each sound the game asks for, found in the first file that has its cue;
+     // names playing the same audio share it.
+     std::vector<PlannedWave> plan;
+-    std::map<std::pair<const AcbFile *, std::pair<bool, uint32>>, size_t> byWave;
++    // A waveform may be referenced by cues with different gains.
++    std::map<std::tuple<const AcbFile *, bool, uint32, uint32>, size_t> byWave;
+     for (size_t s = 0; s < game.count; ++s) {
+         const OriginsSound &sound = game.sounds[s];
+         for (const char *name : game.files) {
+@@ -780,7 +804,7 @@
+             if (file == files.end() || !file->second->FindCue(sound.cue, &wave))
+                 continue;
+             const std::string path = sound.music ? std::string("Data/Music/") + sound.path : std::string("Data/SoundFX/") + sound.path + ".wav";
+-            const auto key         = std::make_pair(file->second.get(), std::make_pair(wave.streamed, wave.id));
++            const auto key         = std::make_tuple(file->second.get(), wave.streamed, wave.id, wave.gainCode);
+             auto known             = byWave.find(key);
+             if (known == byWave.end()) {
+                 byWave[key] = plan.size();
+@@ -867,6 +891,7 @@
+                 *error = "a sound could not be decrypted (not Sonic Origins' files?)";
+                 return false;
+             }
++            SWMOriginsGain::Append(hca, planned.wave.gainCode);
+             if (offset + hca.size() > 0x7FFFFFFFull) {
+                 *error = "the pack would be too big";
+                 return false;
+diff --git a/RSDKv5/RSDK/Audio/HcaAudio.cpp b/RSDKv5/RSDK/Audio/HcaAudio.cpp
+--- a/RSDKv5/RSDK/Audio/HcaAudio.cpp
++++ b/RSDKv5/RSDK/Audio/HcaAudio.cpp
+@@ -5,6 +5,7 @@
+ // Included by Audio.cpp, after clHCA (dependencies/all/clHCA/clhca.c).
+ 
+ #include "HcaAudio.hpp"
++#include "OriginsGain.hpp"
+ 
+ namespace RSDK
+ {
+@@ -46,16 +47,21 @@
+ 
+ bool32 IsHca(const uint8 *data, uint32 size) { return data && size >= 8 && clHCA_isOurFile(data, size) > 0; }
+ 
+-bool32 DecodeEffect(const uint8 *data, uint32 size, std::vector<float> *samples)
++bool32 DecodeEffect(const uint8 *data, uint32 size, std::vector<float> *samples, bool32 *stereo)
+ {
+     Decoder decoder;
+     clHCA_stInfo info;
+     if (!ReadHeader(decoder.hca, data, size, &info))
+         return false;
+ 
+-    // Every block, mixed down to mono, then the encoder's delay skipped.
+-    std::vector<float> mono;
+-    mono.reserve((size_t)info.blockCount * kSamplesPerBlock);
++    // Older packs retain their original mono/0.75 behavior. Newly converted
++    // cues with known gain retain native stereo and use the authored gain.
++    float gain = kEffectLevel;
++    const bool tagged = SWMOriginsGain::Read(data, size, gain);
++    *stereo = tagged && info.channelCount == 2;
++    const uint32 outChannels = *stereo ? 2 : 1;
++    std::vector<float> pcm;
++    pcm.reserve((size_t)info.blockCount * kSamplesPerBlock * outChannels);
+     std::vector<float> block(kSamplesPerBlock * info.channelCount);
+     std::vector<uint8> scratch(info.blockSize);
+     for (uint32 b = 0; b < info.blockCount; ++b) {
+@@ -64,27 +70,38 @@
+             return false;
+         clHCA_ReadSamples(decoder.hca, block.data());
+         for (uint32 s = 0; s < kSamplesPerBlock; ++s) {
+-            float sum = 0.0f;
+-            for (uint32 c = 0; c < info.channelCount; ++c) sum += block[s * info.channelCount + c];
+-            mono.push_back(sum / info.channelCount);
++            if (*stereo) {
++                pcm.push_back(block[s * 2]);
++                pcm.push_back(block[s * 2 + 1]);
++            }
++            else {
++                float sum = 0.0f;
++                for (uint32 c = 0; c < info.channelCount; ++c) sum += block[s * info.channelCount + c];
++                pcm.push_back(sum / info.channelCount);
++            }
+         }
+     }
+-    const size_t first = info.encoderDelay < mono.size() ? info.encoderDelay : mono.size();
+-    const size_t count = info.sampleCount < mono.size() - first ? info.sampleCount : mono.size() - first;
++    const size_t frames = pcm.size() / outChannels;
++    const size_t first = info.encoderDelay < frames ? info.encoderDelay : frames;
++    const size_t count = info.sampleCount < frames - first ? info.sampleCount : frames - first;
+     if (!count)
+         return false;
+ 
+     // The mixer's rate, by linear interpolation (as Ogg Vorbis effects are converted).
+     const double step   = info.samplingRate / (double)AUDIO_FREQUENCY;
+     const size_t length = (size_t)(count / step);
+-    samples->resize(length);
++    if (!length)
++        return false;
++    samples->resize(length * outChannels);
+     for (size_t s = 0; s < length; ++s) {
+         const double pos   = s * step;
+         const size_t index = (size_t)pos;
+         const float frac   = (float)(pos - index);
+-        const float a      = mono[first + index];
+-        const float b      = index + 1 < count ? mono[first + index + 1] : a;
+-        (*samples)[s]      = (a + (b - a) * frac) * kEffectLevel;
++        for (uint32 c = 0; c < outChannels; ++c) {
++            const float a = pcm[(first + index) * outChannels + c];
++            const float b = index + 1 < count ? pcm[(first + index + 1) * outChannels + c] : a;
++            (*samples)[s * outChannels + c] = (a + (b - a) * frac) * gain;
++        }
+     }
+     return true;
+ }
+@@ -104,6 +121,8 @@
+     if (!ReadHeader(decoder, data.data(), (uint32)data.size(), &info))
+         return false;
+ 
++    gain = 0.5f;
++    SWMOriginsGain::Read(data.data(), data.size(), gain);
+     headerSize   = info.headerSize;
+     blockSize    = info.blockSize;
+     blockCount   = info.blockCount;
+diff --git a/RSDKv5/RSDK/Audio/HcaAudio.hpp b/RSDKv5/RSDK/Audio/HcaAudio.hpp
+--- a/RSDKv5/RSDK/Audio/HcaAudio.hpp
++++ b/RSDKv5/RSDK/Audio/HcaAudio.hpp
+@@ -35,13 +35,14 @@
+ bool32 IsHca(const uint8 *data, uint32 size);
+ 
+ /**
+- * Decodes a whole HCA file into mono float samples at AUDIO_FREQUENCY, at the
+- * level of a 16-bit .wav effect (the channels are averaged).
++ * Decodes an HCA effect at AUDIO_FREQUENCY. Tagged Origins files preserve
++ * native stereo and authored gain; old packs use the original mono path.
+  *
+- * @param samples Receives the samples.
++ * @param samples Receives mono or interleaved stereo samples.
++ * @param stereo  True if samples contain two channels.
+  * @return False if the file cannot be decoded (encrypted, damaged).
+  */
+-bool32 DecodeEffect(const uint8 *data, uint32 size, std::vector<float> *samples);
++bool32 DecodeEffect(const uint8 *data, uint32 size, std::vector<float> *samples, bool32 *stereo);
+ 
+ /**
+  * A music track being played: decodes the blocks it needs as the mixer asks
+@@ -76,6 +77,7 @@
+ 
+     /** The position played so far, in samples at AUDIO_FREQUENCY of the track as played. */
+     uint32 Position() const;
++    float Gain() const { return gain; }
+ 
+ private:
+     /** Decodes block @p block into the window (after the frames already there). */
+@@ -85,6 +87,7 @@
+     /** The stereo frame at source frame @p frame (decoding ahead as needed). @return False past the end. */
+     bool32 Frame(int64 frame, float *left, float *right);
+ 
++    float gain = 0.5f;
+     clHCA *decoder = nullptr;
+     std::vector<uint8> data;
+     uint32 headerSize   = 0;
+diff --git a/RSDKv5/RSDK/Audio/Audio.cpp b/RSDKv5/RSDK/Audio/Audio.cpp
+--- a/RSDKv5/RSDK/Audio/Audio.cpp
++++ b/RSDKv5/RSDK/Audio/Audio.cpp
+@@ -26,6 +26,9 @@
+ 
+ /** The music track playing, when it is an HCA file (null for Ogg Vorbis). */
+ RSDK::Hca::Stream *hcaStream = NULL;
++// Keep stereo bookkeeping separate from the public SFX/Channel structures.
++static bool32 originsStereoSfx[SFX_COUNT] = {};
++static bool32 originsStereoChannel[CHANNEL_COUNT] = {};
+ /** Sonic Origins plays a zone's speed-shoes music ("..._F.ogg") as its track this much faster. */
+ const float kHcaFastSpeed = 1.2f;
+ 
+@@ -104,8 +107,6 @@
+             case CHANNEL_IDLE: break;
+ 
+             case CHANNEL_SFX: {
+-                SAMPLE_FORMAT *sfxBuffer = &channel->samplePtr[channel->bufferPos];
+-
+                 float volL = channel->volume, volR = channel->volume;
+                 if (channel->pan < 0.0f)
+                     volR = (1.0f + channel->pan) * channel->volume;
+@@ -115,6 +116,48 @@
+                 float panL = volL * engine.soundFXVolume;
+                 float panR = volR * engine.soundFXVolume;
+ 
++#if RETRO_USE_PLUS
++                if (originsStereoChannel[c]) {
++                    // sampleLength and bufferPos count frames, not interleaved
++                    // samples. Guard the last frame and wrap only valid loops.
++                    const size_t frames = channel->sampleLength;
++                    if (!channel->samplePtr || !frames || channel->bufferPos < 0) {
++                        channel->state = CHANNEL_IDLE;
++                        channel->soundID = -1;
++                        break;
++                    }
++                    uint32 fraction = 0;
++                    for (SAMPLE_FORMAT *dst = streamF; dst + 1 < streamEndF; dst += 2) {
++                        size_t pos = (size_t)channel->bufferPos;
++                        if (pos >= frames) {
++                            if (channel->loop >= frames) {
++                                channel->state = CHANNEL_IDLE;
++                                channel->soundID = -1;
++                                break;
++                            }
++                            pos = channel->loop + (pos - frames) % (frames - channel->loop);
++                            channel->bufferPos = (int32)pos;
++                        }
++                        const size_t next = pos + 1 < frames ? pos + 1 : (channel->loop < frames ? channel->loop : pos);
++                        const float t = linearInterpolationLookup[fraction / LINEAR_INTERPOLATION_LOOKUP_DIVISOR];
++                        const SAMPLE_FORMAT *pcm = channel->samplePtr;
++                        const float left = pcm[pos * 2] + (pcm[next * 2] - pcm[pos * 2]) * t;
++                        const float right = pcm[pos * 2 + 1] + (pcm[next * 2 + 1] - pcm[pos * 2 + 1]) * t;
++#if RETRO_PLATFORM == RETRO_WII
++                        dst[0] = ADD_CLAMP_S16(dst[0], left * panL);
++                        dst[1] = ADD_CLAMP_S16(dst[1], right * panR);
++#else
++                        dst[0] += left * panL;
++                        dst[1] += right * panR;
++#endif
++                        fraction += channel->speed;
++                        channel->bufferPos += FROM_FIXED(fraction);
++                        fraction %= TO_FIXED(1);
++                    }
++                    break;
++                }
++#endif
++                SAMPLE_FORMAT *sfxBuffer = &channel->samplePtr[channel->bufferPos];
+                 uint32 speedPercent       = 0;
+                 SAMPLE_FORMAT *curStreamF = streamF;
+                 while (curStreamF < streamEndF && streamF < streamEndF) {
+@@ -253,7 +296,8 @@
+             channel->soundID = -1;
+             memset(decoded + frames * 2, 0, sizeof(float) * (MIX_BUFFER_SIZE - frames * 2));
+         }
+-        for (int32 i = 0; i < MIX_BUFFER_SIZE; ++i) channel->samplePtr[i] = FloatToSample(decoded[i] * 0.5f);
++        const float gain = hcaStream->Gain();
++        for (int32 i = 0; i < MIX_BUFFER_SIZE; ++i) channel->samplePtr[i] = FloatToSample(decoded[i] * gain);
+         return;
+     }
+ #endif
+@@ -428,6 +472,7 @@
+ 
+         uint8 type = fullFilePath[strlen(fullFilePath) - 1];
+ #if RETRO_USE_PLUS
++        originsStereoSfx[slot] = false;
+         // (Plus) Sonic Origins' converted sound effects are HCA files under
+         // the .wav names the games ask for (HcaAudio.hpp).
+         uint8 signature[8] = {};
+@@ -438,10 +483,12 @@
+         if (Hca::IsHca(signature, sizeof(signature))) {
+             std::vector<uint8> file(info.fileSize);
+             std::vector<float> samples;
+-            if (ReadBytes(&info, file.data(), info.fileSize) == (size_t)info.fileSize && Hca::DecodeEffect(file.data(), info.fileSize, &samples)) {
++            bool32 stereo = false;
++            if (ReadBytes(&info, file.data(), info.fileSize) == (size_t)info.fileSize && Hca::DecodeEffect(file.data(), info.fileSize, &samples, &stereo)) {
+                 AllocateStorage((void **)&sfxList[slot].buffer, sizeof(SAMPLE_FORMAT) * (uint32)samples.size(), DATASET_SFX, false);
+                 for (size_t i = 0; i < samples.size(); ++i) sfxList[slot].buffer[i] = FloatToSample(samples[i]);
+-                sfxList[slot].length = (int32)samples.size();
++                originsStereoSfx[slot] = stereo;
++                sfxList[slot].length = samples.size() / (stereo ? 2 : 1);
+             }
+             else {
+                 sfxList[slot].scope = SCOPE_NONE;
+@@ -676,6 +723,9 @@
+ 
+     LockAudioDevice();
+ 
++#if RETRO_USE_PLUS
++    originsStereoChannel[slot] = originsStereoSfx[sfx];
++#endif
+     channels[slot].state        = CHANNEL_SFX;
+     channels[slot].bufferPos    = 0;
+     channels[slot].samplePtr    = sfxList[sfx].buffer;
