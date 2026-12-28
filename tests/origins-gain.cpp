@@ -30,4 +30,16 @@ int main()
     const auto size = hca.size();
     Append(hca, Unknown);
     assert(hca.size() == size);
+    // The mixer's sum for a file that sounds on the left only (Origins' ring):
+    // the same loudness on either side, nothing on the other one.
+    const float left = 0.067f, right = 0.f;
+    const auto mix = [&](float pan, bool rightSpeaker) {
+        const float volL = pan < 0.f ? 1.f : 1.f - pan, volR = pan < 0.f ? 1.f + pan : 1.f;
+        const PanFold fold = Fold(pan);
+        return rightSpeaker ? right * volR + left * fold.leftToRight : left * volL + right * fold.rightToLeft;
+    };
+    assert(mix(1.f, true) == left && mix(1.f, false) == 0.f);
+    assert(mix(-1.f, false) == left && mix(-1.f, true) == 0.f);
+    assert(mix(0.f, false) == left && mix(0.f, true) == right); // centred: as it was
+    assert(Fold(-0.5f).rightToLeft == 0.5f && Fold(-0.5f).leftToRight == 0.f);
 }

@@ -72,5 +72,17 @@ inline bool Read(const unsigned char *data, std::size_t size, float &gain)
     gain = static_cast<float>(code) / Scale;
     return true;
 }
+
+// How much of a stereo effect's far side the near speaker gets on top of its
+// own. The games pan every other ring hard right, but Origins' ring files
+// sound on the left only: turning just the left side down would mute them. As
+// in a mono effect, all of the sound moves to the side it is panned to.
+struct PanFold {
+    float rightToLeft, leftToRight;
+};
+inline PanFold Fold(float pan)
+{
+    return { pan < 0.f ? -pan : 0.f, pan > 0.f ? pan : 0.f };
+}
 }
 #endif

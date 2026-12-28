@@ -409,4 +409,6 @@ The converter reads the ACB sheet volume and static sequence command 0x0057, usi
 
 After installing a test build, run **Convert Sonic Origins audio** again using the original ACB/AWB files; the old converted pack lacks the metadata. Use the original engine volume settings at 100% for music and effects when comparing Green Hill's music, waterfalls, rings and jumps against Origins. The engine's existing volume controls still multiply the authored gain. Classic WAV/Ogg and Sonic Mania audio are unchanged.
 
+A stereo effect panned to one side carries its other side with it, as a mono one does: Origins' ring files sound almost only on the left, and the games pan every other ring to the right, which muted every second ring.
+
 Host-side metadata test: `c++ -std=c++17 -Wall -Wextra -Wpedantic -Ipatches tests/origins-gain.cpp -o /tmp/origins-gain-test && /tmp/origins-gain-test`.

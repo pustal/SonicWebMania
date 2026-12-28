@@ -244,7 +244,7 @@ diff --git a/RSDKv5/RSDK/Audio/Audio.cpp b/RSDKv5/RSDK/Audio/Audio.cpp
                  float volL = channel->volume, volR = channel->volume;
                  if (channel->pan < 0.0f)
                      volR = (1.0f + channel->pan) * channel->volume;
-@@ -115,6 +116,48 @@
+@@ -115,6 +116,51 @@
                  float panL = volL * engine.soundFXVolume;
                  float panR = volR * engine.soundFXVolume;
  
@@ -258,6 +258,9 @@ diff --git a/RSDKv5/RSDK/Audio/Audio.cpp b/RSDKv5/RSDK/Audio/Audio.cpp
 +                        channel->soundID = -1;
 +                        break;
 +                    }
++                    const SWMOriginsGain::PanFold fold = SWMOriginsGain::Fold(channel->pan);
++                    const float foldL = fold.rightToLeft * channel->volume * engine.soundFXVolume;
++                    const float foldR = fold.leftToRight * channel->volume * engine.soundFXVolume;
 +                    uint32 fraction = 0;
 +                    for (SAMPLE_FORMAT *dst = streamF; dst + 1 < streamEndF; dst += 2) {
 +                        size_t pos = (size_t)channel->bufferPos;
@@ -276,11 +279,11 @@ diff --git a/RSDKv5/RSDK/Audio/Audio.cpp b/RSDKv5/RSDK/Audio/Audio.cpp
 +                        const float left = pcm[pos * 2] + (pcm[next * 2] - pcm[pos * 2]) * t;
 +                        const float right = pcm[pos * 2 + 1] + (pcm[next * 2 + 1] - pcm[pos * 2 + 1]) * t;
 +#if RETRO_PLATFORM == RETRO_WII
-+                        dst[0] = ADD_CLAMP_S16(dst[0], left * panL);
-+                        dst[1] = ADD_CLAMP_S16(dst[1], right * panR);
++                        dst[0] = ADD_CLAMP_S16(dst[0], left * panL + right * foldL);
++                        dst[1] = ADD_CLAMP_S16(dst[1], right * panR + left * foldR);
 +#else
-+                        dst[0] += left * panL;
-+                        dst[1] += right * panR;
++                        dst[0] += left * panL + right * foldL;
++                        dst[1] += right * panR + left * foldR;
 +#endif
 +                        fraction += channel->speed;
 +                        channel->bufferPos += FROM_FIXED(fraction);
@@ -293,7 +296,7 @@ diff --git a/RSDKv5/RSDK/Audio/Audio.cpp b/RSDKv5/RSDK/Audio/Audio.cpp
                  uint32 speedPercent       = 0;
                  SAMPLE_FORMAT *curStreamF = streamF;
                  while (curStreamF < streamEndF && streamF < streamEndF) {
-@@ -253,7 +296,8 @@
+@@ -253,7 +299,8 @@
              channel->soundID = -1;
              memset(decoded + frames * 2, 0, sizeof(float) * (MIX_BUFFER_SIZE - frames * 2));
          }
@@ -303,7 +306,7 @@ diff --git a/RSDKv5/RSDK/Audio/Audio.cpp b/RSDKv5/RSDK/Audio/Audio.cpp
          return;
      }
  #endif
-@@ -428,6 +472,7 @@
+@@ -428,6 +475,7 @@
  
          uint8 type = fullFilePath[strlen(fullFilePath) - 1];
  #if RETRO_USE_PLUS
@@ -311,7 +314,7 @@ diff --git a/RSDKv5/RSDK/Audio/Audio.cpp b/RSDKv5/RSDK/Audio/Audio.cpp
          // (Plus) Sonic Origins' converted sound effects are HCA files under
          // the .wav names the games ask for (HcaAudio.hpp).
          uint8 signature[8] = {};
-@@ -438,10 +483,12 @@
+@@ -438,10 +486,12 @@
          if (Hca::IsHca(signature, sizeof(signature))) {
              std::vector<uint8> file(info.fileSize);
              std::vector<float> samples;
@@ -326,7 +329,7 @@ diff --git a/RSDKv5/RSDK/Audio/Audio.cpp b/RSDKv5/RSDK/Audio/Audio.cpp
              }
              else {
                  sfxList[slot].scope = SCOPE_NONE;
-@@ -676,6 +723,9 @@
+@@ -676,6 +726,9 @@
  
      LockAudioDevice();
  
