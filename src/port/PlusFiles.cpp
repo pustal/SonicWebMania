@@ -102,6 +102,7 @@ std::string PlusIniText(const GameSettings &settings, const std::string &lastGam
     text += std::string("maniaSimilarMusic=") + (settings.similarMusic ? "1" : "0") + "\n";
     text += std::string("maniaRemixes=") + (settings.maniaRemixes ? "1" : "0") + "\n";
     text += "coins=" + std::to_string(coins) + "\n";
+    text += std::string("modWindows=") + (settings.modWindows ? "1" : "0") + "\n";
     text += std::string(kPlusIniEndLine) + "\n";
     return text;
 }
@@ -160,6 +161,7 @@ GameSettings ReadSavedSettings(const Storage &storage)
     saved.maniaAudio   = BoolOr(plus, "maniaAudio", saved.maniaAudio);
     saved.similarMusic = BoolOr(plus, "maniaSimilarMusic", saved.similarMusic);
     saved.maniaRemixes = BoolOr(plus, "maniaRemixes", saved.maniaRemixes);
+    saved.modWindows   = BoolOr(plus, "modWindows", saved.modWindows);
     return saved;
 }
 

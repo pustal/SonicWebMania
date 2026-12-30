@@ -29,11 +29,12 @@ struct GameSettings {
     bool maniaAudio   = true;  ///< Sonic Mania's audio fills the retro games' gaps.
     bool similarMusic = false; ///< ...including similar music for zones Mania has no version of.
     bool maniaRemixes = false; ///< The zones Mania remixed play the remix even when the packs have the original.
+    bool modWindows   = false; ///< The mod loader's windows ("Loading mod", "Mod loading done!") show as mods load.
 
     bool operator==(const GameSettings &other) const
     {
         return plusDLC == other.plusDLC && maniaAudio == other.maniaAudio && similarMusic == other.similarMusic
-               && maniaRemixes == other.maniaRemixes;
+               && maniaRemixes == other.maniaRemixes && modWindows == other.modWindows;
     }
     bool operator!=(const GameSettings &other) const { return !(*this == other); }
 };

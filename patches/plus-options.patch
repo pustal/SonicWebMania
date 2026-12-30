@@ -1,0 +1,548 @@
+--- a/RSDKv5/RSDK/Core/ModAPI.cpp
++++ b/RSDKv5/RSDK/Core/ModAPI.cpp
+@@ -322,8 +322,20 @@
+     RenderDevice::SetWindowTitle();
+ }
+ 
++/** Whether the mod loader draws its windows over the picture ("Loading mod", "Mod loading done!"). */
++static bool ModWindowsShown()
++{
++#if RETRO_USE_PLUS
++    return RSDK::Plus::ModWindowsShown() != 0;
++#else
++    return true;
++#endif
++}
++
+ void DrawStatus(const char *str)
+ {
++    if (!ModWindowsShown())
++        return;
+     int32 dy = currentScreen->center.y - 32;
+     DrawRectangle(currentScreen->center.x - 128, dy + 52, 0x100, 0x8, 0x80, 0xFF, INK_NONE, true);
+     DrawDevString(str, currentScreen->center.x, dy + 52, ALIGN_CENTER, 0xFFFFFF);
+@@ -346,6 +358,10 @@
+     if (!info)
+         return false;
+ 
++    // The developer menu's own scan keeps its bar.
++    if (fromLoadMod && !ModWindowsShown())
++        loadingBar = false;
++
+     const std::string modDir = info->path;
+ 
+     if (!targetFile)
+@@ -577,11 +593,13 @@
+         }
+     }
+ 
+-    int32 dy = currentScreen->center.y - 32;
+-    DrawRectangle(currentScreen->center.x - 128, dy, 0x100, 0x48, 0x80, 0xFF, INK_NONE, true);
+-    DrawDevString("Mod loading done!", currentScreen->center.x, dy + 28, ALIGN_CENTER, 0xFFFFFF);
+-    RenderDevice::CopyFrameBuffer();
+-    RenderDevice::FlipScreen();
++    if (ModWindowsShown()) {
++        int32 dy = currentScreen->center.y - 32;
++        DrawRectangle(currentScreen->center.x - 128, dy, 0x100, 0x48, 0x80, 0xFF, INK_NONE, true);
++        DrawDevString("Mod loading done!", currentScreen->center.x, dy + 28, ALIGN_CENTER, 0xFFFFFF);
++        RenderDevice::CopyFrameBuffer();
++        RenderDevice::FlipScreen();
++    }
+ 
+     SortMods();
+     LoadModSettings();
+@@ -646,11 +664,13 @@
+ 
+     FileIO *f = fOpen((modDir + "/mod.ini").c_str(), "r");
+     if (f) {
+-        int32 dy = currentScreen->center.y - 32;
+-        DrawRectangle(currentScreen->center.x - 128, dy, 0x100, 0x48, 0x80, 0xFF, INK_NONE, true);
++        if (ModWindowsShown()) {
++            int32 dy = currentScreen->center.y - 32;
++            DrawRectangle(currentScreen->center.x - 128, dy, 0x100, 0x48, 0x80, 0xFF, INK_NONE, true);
+ 
+-        DrawDevString("Loading mod", currentScreen->center.x, dy + 16, ALIGN_CENTER, 0xFFFFFF);
+-        DrawDevString((folder + "...").c_str(), currentScreen->center.x, dy + 28, ALIGN_CENTER, 0xFFFFFF);
++            DrawDevString("Loading mod", currentScreen->center.x, dy + 16, ALIGN_CENTER, 0xFFFFFF);
++            DrawDevString((folder + "...").c_str(), currentScreen->center.x, dy + 28, ALIGN_CENTER, 0xFFFFFF);
++        }
+ 
+         DrawStatus("Parsing INI...");
+ 
+--- a/RSDKv5/RSDK/Plus/Plus.cpp
++++ b/RSDKv5/RSDK/Plus/Plus.cpp
+@@ -19,6 +19,7 @@
+ //   touchControls=0        the touch controls are shown (Android)
+ //   touchOpacity=100       their opacity, in percent (0 hides them)
+ //   updateCheck=1          look for a newer release at start (desktop, PlusUpdate.cpp)
++//   modWindows=0           the mod loader's windows show as mods load
+ //   ; end                  marks the end (see SaveConfig())
+ 
+ #include <atomic>
+@@ -46,6 +47,7 @@
+     bool touchControls   = false;
+     int32 touchOpacity   = 100; ///< Percent, a multiple of kTouchOpacityStep.
+     bool updateCheck     = true; ///< Look for a newer release at start (PlusUpdate.cpp).
++    bool modWindows      = false; ///< The mod loader's windows show as mods load (ModAPI.cpp).
+ };
+ 
+ /** The opacity choices of the touch controls, in percent. */
+@@ -54,6 +56,7 @@
+ /** Everything Plus keeps for the session. */
+ struct PlusState {
+     Config config;
++    bool configRead = false;                ///< LoadConfig() ran.
+     std::vector<RetroGame> games;           ///< Found at startup.
+     std::string current = kManiaId;         ///< The game running now.
+     std::string pendingSwitch;              ///< Chosen in the menu, applied outside it.
+@@ -121,6 +124,7 @@
+ }
+ bool TouchControlsShown() { return plus.config.touchControls; }
+ bool UpdateCheckEnabled() { return plus.config.updateCheck; }
++bool ModWindowsEnabled() { return plus.config.modWindows; }
+ int32 TouchOpacity() { return plus.config.touchOpacity; }
+ int32 Coins() { return plus.config.coins; }
+ 
+@@ -145,6 +149,7 @@
+ /** Reads Plus.ini (through OpenUserFile(), so Android's picked folder works too). */
+ void LoadConfig()
+ {
++    plus.configRead = true;
+     PackFile in(UserPath(kConfigName), "rb");
+     if (!in.file)
+         return;
+@@ -185,6 +190,8 @@
+             plus.config.touchControls = ParseBool(value);
+         else if (key == "updateCheck")
+             plus.config.updateCheck = ParseBool(value);
++        else if (key == "modWindows")
++            plus.config.modWindows = ParseBool(value);
+         else if (key == "touchOpacity") {
+             // Clamped and snapped to the menu's steps.
+             const int32 opacity       = atoi(value.c_str());
+@@ -210,6 +217,7 @@
+     text += std::string("touchControls=") + (plus.config.touchControls ? "1" : "0") + "\n";
+     text += "touchOpacity=" + std::to_string(plus.config.touchOpacity) + "\n";
+     text += std::string("updateCheck=") + (plus.config.updateCheck ? "1" : "0") + "\n";
++    text += std::string("modWindows=") + (plus.config.modWindows ? "1" : "0") + "\n";
+     text += std::string(kConfigEndLine) + "\n";
+ 
+     PackFile out(UserPath(kConfigName), "wb");
+@@ -247,6 +255,12 @@
+     SaveConfig();
+ }
+ 
++void SetModWindowsEnabled(bool enabled)
++{
++    plus.config.modWindows = enabled;
++    SaveConfig();
++}
++
+ void SetTouchControlsShown(bool shown)
+ {
+     plus.config.touchControls = shown;
+@@ -581,17 +595,20 @@
+     // converted pack when it gets to that game, and the file table read when
+     // the pack loaded would then point into the new file at the old offsets
+     // (a wrong video or sound, or none). So the game stops reading that pack
+-    // now, as if it had none, until the restart below.
++    // now, as if it had none, until the restart below. A conversion of another
++    // game alone leaves it be.
+     if (originsJob.running) {
+-        if (!plus.audioPackRetired)
++        if (!plus.audioPackRetired && originsJob.Converts(plus.current)) {
+             LogRetiredPack(OriginsAudioPackName(plus.current.c_str()));
+-        plus.audioPackRetired    = true;
++            plus.audioPackRetired = true;
++        }
+         originsJob.packsReleased = true; // The conversion thread may write now.
+     }
+     if (videoJob.running) {
+-        if (!plus.videoPackRetired)
++        if (!plus.videoPackRetired && videoJob.Converts(plus.current)) {
+             LogRetiredPack(OriginsVideoPackName(plus.current.c_str()));
+-        plus.videoPackRetired  = true;
++            plus.videoPackRetired = true;
++        }
+         videoJob.packsReleased = true;
+     }
+ 
+@@ -602,7 +619,7 @@
+         plus.games            = ScanRetroGames();
+         const RetroGame *game = FindRetroGame(plus.current);
+         Notify(OriginsMessage());
+-        if (game && (game->HasOriginsAudio() || plus.audioPackRetired))
++        if (game && (plus.audioPackRetired || (originsJob.Converts(plus.current) && game->HasOriginsAudio())))
+             RequestSwitch(plus.current);
+     }
+     // The same for the videos (PlusVideo.cpp).
+@@ -610,7 +627,7 @@
+         plus.games            = ScanRetroGames();
+         const RetroGame *game = FindRetroGame(plus.current);
+         Notify(VideoMessage());
+-        if (game && (game->originsVideo.state == PACK_READY || plus.videoPackRetired))
++        if (game && (plus.videoPackRetired || (videoJob.Converts(plus.current) && game->originsVideo.state == PACK_READY)))
+             RequestSwitch(plus.current);
+     }
+ 
+@@ -658,12 +675,20 @@
+     settings.maniaAudio   = plus.config.maniaAudio;
+     settings.similarMusic = plus.config.similarMusic;
+     settings.maniaRemixes = plus.config.maniaRemixes;
++    settings.modWindows   = plus.config.modWindows;
+     return settings;
+ }
+ 
+-bool32 RSDK::Plus::StartOriginsAudioConversion() { return StartOriginsConversion(); }
++bool32 RSDK::Plus::ModWindowsShown()
++{
++    if (!plus.configRead)
++        LoadConfig();
++    return plus.config.modWindows;
++}
++
++bool32 RSDK::Plus::StartOriginsAudioConversion(const char *gameId) { return StartOriginsConversion(gameId ? gameId : ""); }
+ 
+-bool32 RSDK::Plus::StartOriginsVideoConversion() { return StartVideoConversion(); }
++bool32 RSDK::Plus::StartOriginsVideoConversion(const char *gameId) { return StartVideoConversion(gameId ? gameId : ""); }
+ 
+ bool32 RSDK::Plus::OriginsVideoConversionAvailable() { return VideoConverterAvailable(); }
+ 
+@@ -691,8 +716,9 @@
+     plus.config.maniaAudio   = settings.maniaAudio;
+     plus.config.similarMusic = settings.similarMusic;
+     plus.config.maniaRemixes = settings.maniaRemixes;
++    plus.config.modWindows   = settings.modWindows;
+     if (plus.config.maniaAudio != before.maniaAudio || plus.config.similarMusic != before.similarMusic
+-        || plus.config.maniaRemixes != before.maniaRemixes)
++        || plus.config.maniaRemixes != before.maniaRemixes || plus.config.modWindows != before.modWindows)
+         SaveConfig();
+     // Last: it restarts the running game.
+     if ((bool)settings.plusDLC != (bool)PlusDLCEnabled())
+--- a/RSDKv5/RSDK/Plus/Plus.hpp
++++ b/RSDKv5/RSDK/Plus/Plus.hpp
+@@ -287,9 +287,17 @@
+     bool maniaAudio   = true;  ///< Sonic Mania's audio fills the retro games' gaps.
+     bool similarMusic = false; ///< ...including similar music for the zones Mania has no version of.
+     bool maniaRemixes = false; ///< The zones Mania remixed play the remix even when the packs have the original.
++    bool modWindows   = false; ///< The mod loader's windows ("Loading mod", "Mod loading done!") show as mods load.
+ };
+ 
+ /**
++ * Whether the mod loader draws its windows over the picture as it loads the
++ * mods (Plus.ini's modWindows, off by default). The first mods load before
++ * the packs, so it reads Plus.ini itself when nothing has yet.
++ */
++bool32 ModWindowsShown();
++
++/**
+  * The settings as they are now. Plain values, so another thread may read
+  * them (a value changing meanwhile only shows a frame later).
+  */
+@@ -322,9 +330,10 @@
+  * a while: it reads up to 400 MB). When it ends, the menu tells the player,
+  * and a retro game running restarts with its new sound. Any thread.
+  *
++ * @param gameId The one game to convert ("sonic1"...), or null or "" for all of them.
+  * @return False if a conversion is already running.
+  */
+-bool32 StartOriginsAudioConversion();
++bool32 StartOriginsAudioConversion(const char *gameId = nullptr);
+ 
+ /** The conversion's progress or result. Any thread. */
+ OriginsAudioStatus GetOriginsAudioStatus();
+@@ -349,9 +358,10 @@
+  * every frame (slow: minutes on a computer, an hour or more on a TV). When it
+  * ends, a retro game running restarts with its new videos. Any thread.
+  *
++ * @param gameId The one game to convert ("sonic1"...), or null or "" for all of them.
+  * @return False if a conversion is already running, or this build cannot convert.
+  */
+-bool32 StartOriginsVideoConversion();
++bool32 StartOriginsVideoConversion(const char *gameId = nullptr);
+ 
+ /** The video conversion's progress or result. Any thread. */
+ OriginsAudioStatus GetOriginsVideoStatus();
+--- a/RSDKv5/RSDK/Plus/PlusMenu.cpp
++++ b/RSDKv5/RSDK/Plus/PlusMenu.cpp
+@@ -55,6 +55,10 @@
+     int32 pendingSlot  = -1;
+     bool deleteArmed   = false;
+ 
++    /// Settings: the game its Convert entries are for, counted among OriginsGames() or OriginsVideoGames(); 0 is all of them.
++    int32 convertAudio = 0;
++    int32 convertVideo = 0;
++
+     bool plusDLCArmed = false; ///< Settings: the Plus DLC entry asks for a second press (it restarts the game).
+ };
+ 
+@@ -448,6 +452,7 @@
+     SETTING_MANIAAUDIO,
+     SETTING_SIMILARMUSIC,
+     SETTING_REMIXES,
++    SETTING_MODWINDOWS,
+     SETTING_TOUCHCONTROLS,
+     SETTING_TOUCHOPACITY,
+     SETTING_DISPLAY,
+@@ -458,7 +463,8 @@
+ /** The Settings page's entries, in order. */
+ std::vector<SettingsItem> SettingsItems()
+ {
+-    std::vector<SettingsItem> items = { SETTING_PLUSDLC, SETTING_ORIGINSAUDIO, SETTING_ORIGINSVIDEO, SETTING_MANIAAUDIO, SETTING_SIMILARMUSIC, SETTING_REMIXES };
++    std::vector<SettingsItem> items = { SETTING_PLUSDLC, SETTING_ORIGINSAUDIO, SETTING_ORIGINSVIDEO, SETTING_MANIAAUDIO, SETTING_SIMILARMUSIC, SETTING_REMIXES,
++                                        SETTING_MODWINDOWS };
+     if (TouchControlsAvailable()) {
+         items.push_back(SETTING_TOUCHCONTROLS);
+         items.push_back(SETTING_TOUCHOPACITY);
+@@ -471,6 +477,19 @@
+     return items;
+ }
+ 
++/** The id of the @p choice-th game of @p games (OriginsGames(), OriginsVideoGames()), "" for 0, all of them. */
++template <typename Games> std::string ConvertChoiceId(const Games &games, int32 choice)
++{
++    return choice > 0 && choice <= (int32)games.size() ? games[choice - 1].id : "";
++}
++
++/** The same choice as the menu shows it. */
++template <typename Games> std::string ConvertChoiceTitle(const Games &games, int32 choice)
++{
++    const std::string id = ConvertChoiceId(games, choice);
++    return id.empty() ? "All games" : RetroGameTitle(id);
++}
++
+ /** "ON" or "OFF". */
+ const char *OnOff(bool on) { return on ? "ON" : "OFF"; }
+ 
+@@ -494,17 +513,20 @@
+                 if (originsJob.running)
+                     items.push_back("Converting Sonic Origins audio: " + std::to_string((int32)originsJob.percent) + "%");
+                 else
+-                    items.push_back("Convert Sonic Origins audio");
++                    items.push_back("Convert audio: " + ConvertChoiceTitle(OriginsGames(), menu.convertAudio));
+                 break;
+             case SETTING_ORIGINSVIDEO:
+                 if (videoJob.running)
+                     items.push_back("Converting Sonic Origins videos: " + std::to_string((int32)videoJob.percent) + "%");
+                 else
+-                    items.push_back(VideoConverterAvailable() ? "Convert Sonic Origins videos" : "Convert Sonic Origins videos (not in this build)");
++                    items.push_back(VideoConverterAvailable()
++                                        ? "Convert videos: " + ConvertChoiceTitle(OriginsVideoGames(), menu.convertVideo)
++                                        : "Convert Sonic Origins videos (not in this build)");
+                 break;
+             case SETTING_MANIAAUDIO: items.push_back(std::string("Sonic Mania audio in retro games: ") + OnOff(ManiaAudioEnabled())); break;
+             case SETTING_SIMILARMUSIC: items.push_back(std::string("Similar Mania music: ") + OnOff(SimilarMusicEnabled())); break;
+             case SETTING_REMIXES: items.push_back(std::string("Sonic Mania remixes: ") + OnOff(RemixesEnabled())); break;
++            case SETTING_MODWINDOWS: items.push_back(std::string("Mod loading messages: ") + OnOff(ModWindowsEnabled())); break;
+             case SETTING_TOUCHCONTROLS: items.push_back(std::string("Touch controls: ") + OnOff(TouchControlsShown())); break;
+             case SETTING_TOUCHOPACITY: items.push_back("Touch controls opacity: " + std::to_string(TouchOpacity()) + "%"); break;
+             case SETTING_DISPLAY: items.push_back(std::string("Display: ") + (FullScreen() ? "Full screen" : "Windowed")); break;
+@@ -527,18 +549,16 @@
+     std::string note;
+     switch (selected) {
+         case SETTING_ORIGINSAUDIO:
+-            note = "Sonic Origins' own music and sounds for Sonic 1, 2 and CD, from its files (image/x64/raw/sound: the "
+-                   "STH1, STH2, SCD and HITE .acb and .awb files). ";
++            note = "The retro games' own music and sounds, from Sonic Origins' image/x64/raw/sound folder. ";
+             note += plus.texts.originsAudioHint.empty() ? "Copy them into the \"origins\" folder next to the retro packs, then press OK."
+                                                        : plus.texts.originsAudioHint;
+-            note += " They play first, then the earlier release's, then Sonic Mania's.";
++            note += " Left and right choose the game.";
+             break;
+         case SETTING_ORIGINSVIDEO:
+-            note = "Sonic CD's opening and endings, and Sonic Origins' intro and outro of each game and its Sonic Team logo, from "
+-                   "its image/x64/raw/movie folder (the .usm files without _4k or _anim). ";
++            note = "Each game's intro and outro, from Sonic Origins' image/x64/raw/movie folder. ";
+             note += plus.texts.originsVideoHint.empty() ? "Copy them into the \"origins\" folder next to the retro packs, then press OK."
+                                                        : plus.texts.originsVideoHint;
+-            note += " Every frame is decoded: it takes a while.";
++            note += " Left and right choose the game. It takes a while.";
+             break;
+         case SETTING_PLUSDLC:
+             note = PlusDLCAvailable() ? "Sonic Mania Plus (Encore mode, Mighty, Ray...) and Sonic Origins Plus (Amy, Knuckles in "
+@@ -557,6 +577,7 @@
+             note = "Green Hill, Chemical Plant, Oil Ocean, Stardust Speedway and Metallic Madness play Sonic Mania's "
+                    "remix even when the earlier release's pack has the original.";
+             break;
++        case SETTING_MODWINDOWS: note = "The blue windows that name each mod as it loads, at start and when the game changes."; break;
+         case SETTING_TOUCHCONTROLS: note = "A pad and buttons over the game. The button at the top right also shows and hides them."; break;
+         case SETTING_TOUCHOPACITY: note = "Left and right change it; at 0% the controls still work, unseen."; break;
+         case SETTING_DISPLAY: note = "Switches between a window and the whole screen, and remembers it. Alt+Enter switches too."; break;
+@@ -599,9 +620,15 @@
+         return;
+     }
+     if (selected == SETTING_ORIGINSAUDIO || selected == SETTING_ORIGINSVIDEO) {
+-        // A running retro game restarts when it is done.
++        const bool audio    = selected == SETTING_ORIGINSAUDIO;
++        const int32 choices = 1 + (int32)(audio ? OriginsGames().size() : OriginsVideoGames().size());
++        int32 &choice       = audio ? menu.convertAudio : menu.convertVideo;
++        if ((input.left || input.right) && !(audio ? originsJob : videoJob).running)
++            choice = (choice + (input.left ? choices - 1 : 1)) % choices;
++        // The running retro game restarts when it is done, if it was converted.
+         if (input.confirm)
+-            selected == SETTING_ORIGINSAUDIO ? StartOriginsConversion() : StartVideoConversion();
++            audio ? StartOriginsConversion(ConvertChoiceId(OriginsGames(), choice))
++                  : StartVideoConversion(ConvertChoiceId(OriginsVideoGames(), choice));
+         return;
+     }
+     if (!(input.confirm || input.left || input.right))
+@@ -616,6 +643,7 @@
+             if (ManiaAudioEnabled())
+                 SetRemixesEnabled(!RemixesEnabled());
+             break;
++        case SETTING_MODWINDOWS: SetModWindowsEnabled(!ModWindowsEnabled()); break;
+         case SETTING_TOUCHCONTROLS: SetTouchControlsShown(!TouchControlsShown()); break;
+         case SETTING_TOUCHOPACITY: StepTouchOpacity(input.left ? -1 : 1); break;
+         case SETTING_DISPLAY: RequestWindowModeToggle(); break;
+--- a/RSDKv5/RSDK/Plus/PlusOrigins.cpp
++++ b/RSDKv5/RSDK/Plus/PlusOrigins.cpp
+@@ -660,8 +660,31 @@
+     /// The engine stopped reading the pack being replaced (Plus::Update(), RetireDataPack()).
+     std::atomic<bool> packsReleased{ false };
+     std::string message;                 ///< Under lock.
++    std::string game;                    ///< The one game converted, "" for all. Under lock.
++
++    /** Whether it converts (or converted, once finished) @p id. */
++    bool Converts(const std::string &id)
++    {
++        std::lock_guard<std::mutex> guard(lock);
++        return game.empty() || game == id;
++    }
++    void SetGame(const std::string &id)
++    {
++        std::lock_guard<std::mutex> guard(lock);
++        game = id;
++    }
+ };
+ 
++/** @p id's title in the menu. */
++std::string RetroGameTitle(const std::string &id)
++{
++    for (const GameInfo &info : kRetroGames) {
++        if (id == info.id)
++            return info.title;
++    }
++    return id;
++}
++
+ OriginsAudioJob originsJob;
+ 
+ void SetOriginsMessage(const std::string &text)
+@@ -912,10 +935,22 @@
+ void RunOriginsConversion()
+ {
+     WaitForPacksReleased(originsJob);
++    // One game's own two files and the shared effects count, or every file.
++    const auto counts = [](const OriginsAudioFile &file) {
++        for (const OriginsGame &game : OriginsGames()) {
++            for (size_t f = 0; originsJob.Converts(game.id) && f < game.files.size() && f < 3; ++f) {
++                if (!strcmp(game.files[f], file.name))
++                    return true;
++            }
++        }
++        return false;
++    };
+     // The bytes to read, for the progress (sound files are counted whole).
+     uint64 total = 0;
+     bool any     = false;
+     for (const OriginsAudioFile &file : kOriginsAudioFiles) {
++        if (!counts(file))
++            continue;
+         const std::string path = FindOriginsFile(std::string(file.name) + (file.streamed ? ".awb" : ".acb"), nullptr);
+         PackFile data(path, "rb");
+         if (data.file)
+@@ -935,16 +970,16 @@
+     for (const OriginsGame &game : OriginsGames()) {
+         if (originsJob.cancel)
+             break;
+-        std::string title = game.id;
+-        for (const GameInfo &info : kRetroGames) {
+-            if (!strcmp(info.id, game.id))
+-                title = info.title;
+-        }
++        if (!originsJob.Converts(game.id))
++            continue;
++        const std::string title = RetroGameTitle(game.id);
+         SetOriginsMessage("Converting " + title + "...");
+         int32 written = 0;
+         std::string error;
+         if (ConvertOriginsGame(game, &done, total, &written, &error))
+             summary += (summary.empty() ? "" : ", ") + title + " (" + std::to_string(written) + " sounds)";
++        else if (error == "no files" && !originsJob.Converts(""))
++            failures = title + ": its files are not there"; // It alone was asked for.
+         else if (error != "no files")
+             failures += (failures.empty() ? "" : "; ") + title + ": " + error;
+     }
+@@ -958,8 +993,8 @@
+     originsJob.finished = true;
+ }
+ 
+-/** Starts the conversion on its own thread. @return False if one is already running. */
+-bool StartOriginsConversion()
++/** Starts converting @p gameId ("" for all games) on its own thread. @return False if a conversion is already running. */
++bool StartOriginsConversion(const std::string &gameId)
+ {
+     // The menu (engine thread) and a port's page (its own thread) may both ask.
+     static std::mutex starting;
+@@ -972,6 +1007,7 @@
+     originsJob.finished = false;
+     originsJob.percent  = 0;
+     originsJob.packsReleased = false;
++    originsJob.SetGame(gameId);
+     originsJob.running  = true;
+     SetOriginsMessage("Starting...");
+     originsJob.worker = std::thread(RunOriginsConversion);
+--- a/RSDKv5/RSDK/Plus/PlusVideo.cpp
++++ b/RSDKv5/RSDK/Plus/PlusVideo.cpp
+@@ -745,6 +745,8 @@
+     // The frames to decode, for the progress (the logo counts once per game).
+     uint64 total = 0;
+     for (const OriginsVideoGame &game : OriginsVideoGames()) {
++        if (!videoJob.Converts(game.id))
++            continue;
+         for (const OriginsVideo &video : game.videos) {
+             UsmVideoInfo info;
+             const std::string path = FindOriginsFile(std::string(video.usm) + ".usm", nullptr);
+@@ -765,15 +767,15 @@
+     for (const OriginsVideoGame &game : OriginsVideoGames()) {
+         if (videoJob.cancel)
+             break;
+-        std::string title = game.id;
+-        for (const GameInfo &info : kRetroGames) {
+-            if (!strcmp(info.id, game.id))
+-                title = info.title;
+-        }
++        if (!videoJob.Converts(game.id))
++            continue;
++        const std::string title = RetroGameTitle(game.id);
+         int32 written = 0;
+         std::string error;
+         if (ConvertVideoGame(game, &done, total, &written, &error))
+             summary += (summary.empty() ? "" : ", ") + title + " (" + std::to_string(written) + " videos)";
++        else if (error == "no files" && !videoJob.Converts(""))
++            failures = title + ": its files are not there"; // It alone was asked for.
+         else if (error != "no files")
+             failures += (failures.empty() ? "" : "; ") + title + ": " + error;
+     }
+@@ -792,8 +794,11 @@
+ /** Whether this build can convert the videos (playing converted packs needs nothing more). */
+ constexpr bool VideoConverterAvailable() { return PLUS_VIDEO_CONVERTER != 0; }
+ 
+-/** Starts the conversion on its own thread. @return False if one is running, or this build cannot convert. */
+-bool StartVideoConversion()
++/**
++ * Starts converting @p gameId ("" for all games) on its own thread.
++ * @return False if a conversion is running, or this build cannot convert.
++ */
++bool StartVideoConversion(const std::string &gameId)
+ {
+ #if PLUS_VIDEO_CONVERTER
+     static std::mutex starting;
+@@ -806,6 +811,7 @@
+     videoJob.finished = false;
+     videoJob.percent  = 0;
+     videoJob.packsReleased = false;
++    videoJob.SetGame(gameId);
+     videoJob.running  = true;
+     SetVideoMessage("Starting...");
+     videoJob.worker = std::thread(RunVideoConversion);

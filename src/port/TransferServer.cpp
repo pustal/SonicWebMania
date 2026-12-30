@@ -11,7 +11,7 @@
  *   GET  /api/files           JSON: saves/settings files, Sonic Mania's and each retro game's
  *   GET  /api/files/:name[?game=<id>]   download one file (a retro game's with ?game=sonic1 ...)
  *   PUT  /api/files/:name[?game=<id>]   raw body = replacement file (applied at next launch while playing)
- *   PUT  /api/settings?plusEnabled=0|1&maniaAudio=0|1&maniaSimilarMusic=0|1&maniaRemixes=0|1
+ *   PUT  /api/settings?plusEnabled=0|1&maniaAudio=0|1&maniaSimilarMusic=0|1&maniaRemixes=0|1&modWindows=0|1
  *                             (any of them; the engine applies them on its next frame)
  *   GET  /api/retro           JSON: retro mode, TV and USB space, each game's packs
  *   PUT  /api/retro/:game/:edition?dest=tv|usb[&mount=<USB mount point>]
@@ -33,8 +33,8 @@
  *                             state, the converted packs
  *   PUT  /api/origins/:kind/files/:name?dest=tv|usb[&mount=...]   raw body = one of Sonic Origins' files
  *   DELETE /api/origins/:kind/files   removes those files (once converted they are not needed)
- *   POST /api/origins/:kind/convert   has the engine convert them (RSDK::Plus::StartOriginsAudioConversion(),
- *                             StartOriginsVideoConversion())
+ *   POST /api/origins/:kind/convert[?game=<game>]   has the engine convert them, or one game's
+ *                             (RSDK::Plus::StartOriginsAudioConversion(), StartOriginsVideoConversion())
  *   DELETE /api/origins/:kind/packs/:game   removes a game's converted audio or videos
  *   GET  /api/cleanup         JSON: leftovers of interrupted uploads, moves and conversions
  *   POST /api/cleanup         removes them
@@ -612,6 +612,7 @@ void TransferServer::RegisterRoutes()
              << ",\"maniaAudio\":" << (settings.maniaAudio ? "true" : "false")
              << ",\"maniaSimilarMusic\":" << (settings.similarMusic ? "true" : "false")
              << ",\"maniaRemixes\":" << (settings.maniaRemixes ? "true" : "false")
+             << ",\"modWindows\":" << (settings.modWindows ? "true" : "false")
              << ",\"restartPending\":" << (status.restartPending ? "true" : "false")
              << ",\"upload\":{\"active\":" << (status.uploading ? "true" : "false")
              << ",\"received\":" << status.receivedBytes << ",\"expected\":" << status.expectedBytes << "}}";
@@ -800,7 +801,7 @@ void TransferServer::RegisterRoutes()
     // writes files the engine also writes.
     server.Put("/api/settings", [this](const httplib::Request &req, httplib::Response &res) {
         if (!req.has_param("plusEnabled") && !req.has_param("maniaAudio") && !req.has_param("maniaSimilarMusic")
-            && !req.has_param("maniaRemixes"))
+            && !req.has_param("maniaRemixes") && !req.has_param("modWindows"))
             return Fail(res, 400, "Nothing to change.");
 
         const bool setup     = setupMode_.load();
@@ -827,6 +828,11 @@ void TransferServer::RegisterRoutes()
         if (req.has_param("maniaRemixes")) {
             changed.maniaRemixes = flag("maniaRemixes");
             message              = std::string(changed.maniaRemixes ? "Sonic Mania remixes on." : "Sonic Mania remixes off.") + audioNote;
+        }
+
+        if (req.has_param("modWindows")) {
+            changed.modWindows = flag("modWindows");
+            message            = changed.modWindows ? "Mod loading messages on." : "Mod loading messages off.";
         }
 
         settings_.Request(changed);
@@ -1944,9 +1950,13 @@ void TransferServer::RegisterOriginsRoutes()
             return Fail(res, 409, "The game must be running on the TV to convert (it does the work).");
         if (uploadInProgress_.load())
             return Fail(res, 409, "Wait for the upload to finish.");
-        if (!hooks->start())
+        const std::string gameId   = req.has_param("game") ? req.get_param_value("game") : "";
+        const RetroGameInfo *game  = gameId.empty() ? nullptr : RetroLibrary::FindGame(gameId);
+        if (!gameId.empty() && !game)
+            return Fail(res, 404, "Unknown game.");
+        if (!hooks->start(gameId))
             return Fail(res, 409, "A conversion is already running.");
-        PublishEvent("Converting Sonic Origins' files...");
+        PublishEvent("Converting Sonic Origins' files" + (game ? " for " + std::string(game->title) : std::string()) + "...");
         res.set_content("started", kTextType);
     });
 

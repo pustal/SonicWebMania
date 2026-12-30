@@ -51,3 +51,9 @@ if(SWM_TARGET_WEBOS)
         INSTALL_RPATH "\$ORIGIN/../lib"
     )
 endif()
+
+# Origins sound extension compatibility; can share the audio test overlay.
+include(OriginsSfxExtensionPatch)
+
+# One game's conversion, and the mod loader's windows as a setting (after the others, sharing their overlay).
+include(PlusOptionsPatch)
