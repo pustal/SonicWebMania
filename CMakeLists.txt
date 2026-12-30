@@ -210,6 +210,7 @@ set(RETRO_OUTPUT_NAME "SonicWebMania" CACHE STRING "Executable name" FORCE)
 set(PLUS_VIDEO_CONVERTER ON CACHE BOOL "" FORCE)
 set(PLUS_THEORA_ENCODER_LINKED ON CACHE BOOL "" FORCE)
 
+include(OriginsAudioTestPatch)
 add_subdirectory("${SWM_RSDK_DIR}" rsdk)
 
 target_link_libraries(RetroEngine ${GAME_NAME})
