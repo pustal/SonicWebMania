@@ -6,7 +6,7 @@
  *
  * The engine (RSDKv5-Decompilation-Plus) keeps:
  *   - Plus.ini: maniaAudio, maniaSimilarMusic, maniaRemixes, lastGame, coins
- *     (Sonic Origins' coins, shared by the retro games), ending with "; end";
+ *     (Sonic Origins' coins, shared by the retro games), modWindows, ending with "; end";
  *   - Settings.ini [Game] plusDLC: the official Plus DLCs, off by default;
  *   - retro/<game>/: each retro game's saves (SGame.bin, Achievements.bin).
  *

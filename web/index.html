@@ -124,7 +124,7 @@
     <section id="origins-section">
       <h2>Sonic Origins audio</h2>
       <p class="dim">Sonic Origins keeps the retro games' music and sounds in files of its own, not in its packs. Upload
-        them here and the TV converts them: Sonic 1, 2 and CD then play Sonic Origins' own music and sounds, with the
+        them here and the TV converts them, all or one game at a time: Sonic 1, 2 and CD then play Sonic Origins' own music and sounds, with the
         earlier release's pack and Sonic Mania filling any gaps. They are in Sonic Origins' <code>image/x64/raw/sound</code>
         folder (on Steam: right-click Sonic Origins, Manage, Browse local files). Choose all of them at once; the page
         takes the ones listed below. The converted packs are written next to them.</p>
@@ -132,7 +132,7 @@
       <p id="origins-dest-line" class="dim"></p>
       <label class="button" for="origins-files">Upload the files</label>
       <input id="origins-files" type="file" multiple accept=".acb,.awb">
-      <button id="origins-convert" type="button" disabled>Convert</button>
+      <button id="origins-convert" type="button" disabled>Convert all games</button>
       <progress id="origins-progress" class="hidden" max="100" value="0"></progress>
       <p id="origins-message"></p>
       <div id="origins-files-list"></div>
@@ -145,7 +145,7 @@
     <section id="videos-section">
       <h2>Sonic Origins videos</h2>
       <p class="dim">Sonic CD's opening and endings, and the animated intro and outro Sonic Origins plays for each game,
-        with its Sonic Team logo. Upload them and the TV converts them into videos the engine plays: Sonic CD shows its
+        with its Sonic Team logo. Upload them and the TV converts them (all or one game at a time) into videos the engine plays: Sonic CD shows its
         own when its scripts call for them, and the intro plays when a new game starts, the outro before the credits
         after the ending and the logo before the title screen. They are the <code>.usm</code> files in Sonic Origins'
         <code>image/x64/raw/movie</code> folder: the ones listed below, not the <code>_4k</code> or <code>_anim</code>
@@ -154,7 +154,7 @@
       <p id="videos-dest-line" class="dim"></p>
       <label class="button" for="videos-files">Upload the files</label>
       <input id="videos-files" type="file" multiple accept=".usm">
-      <button id="videos-convert" type="button" disabled>Convert</button>
+      <button id="videos-convert" type="button" disabled>Convert all games</button>
       <progress id="videos-progress" class="hidden" max="100" value="0"></progress>
       <p id="videos-message"></p>
       <div id="videos-files-list"></div>
@@ -180,6 +180,7 @@
         game starts (choose Restart game in the Plus menu, or switch games there). A mod that was on when the game
         started is in use until then, so replacing, moving or removing it finishes at the next start. Code mods (with
         a LogicFile) are built for computers and do not load on the TV.</p>
+      <p><label><input id="mod-windows" type="checkbox"> Show the blue "Loading mod" messages on the TV</label></p>
     </section>
 
     <section>
@@ -205,7 +206,7 @@
  * @typedef {{ active: boolean, received: number, expected: number }} UploadState
  * @typedef {{ version: string, mode: 'setup'|'game', freeBytes: number, safetyMarginBytes: number, persistent: boolean,
  *             dataPack: DataPackState, plusEnabled: boolean, maniaAudio: boolean,
- *             maniaSimilarMusic: boolean, maniaRemixes: boolean, restartPending: boolean,
+ *             maniaSimilarMusic: boolean, maniaRemixes: boolean, modWindows: boolean, restartPending: boolean,
  *             upload: UploadState }} Status
  * @typedef {{ name: string, size: number, mtime: number }} UserFile
  * @typedef {{ id: string, title: string, files: UserFile[] }} GameFiles
@@ -347,6 +348,7 @@ async function refreshStatus() {
   const remixes = /** @type {HTMLInputElement} */ (byId('mania-remixes'));
   remixes.checked = status.maniaRemixes;
   remixes.disabled = !status.maniaAudio;
+  /** @type {HTMLInputElement} */ (byId('mod-windows')).checked = status.modWindows;
   renderManiaPack();
 }
 
@@ -1263,6 +1265,8 @@ const ORIGINS_SECTIONS = {
     sizes: 'The files are about 380 MB and the converted packs about 340 MB',
     /** @param {string} name @returns {string} */
     game: (name) => ({ HITE: 'all three games', STH1: 'Sonic 1 (and three of Sonic 2\'s jingles)', STH2: 'Sonic 2', SCD: 'Sonic CD' })[name.split('_')[0]] || '',
+    /** The game a file belongs to, '' for a shared one. @param {string} name @returns {string} */
+    owner: (name) => ({ STH1: 'sonic1', STH2: 'sonic2', SCD: 'soniccd' })[name.split('_')[0]] || '',
   },
   videos: {
     prefix: 'videos',
@@ -1273,6 +1277,9 @@ const ORIGINS_SECTIONS = {
     /** @param {string} name @returns {string} */
     game: (name) => name.startsWith('sonicteam') ? 'all three games (the Sonic Team logo)'
       : name.includes('sonic1') ? 'Sonic 1' : name.includes('sonic2') ? 'Sonic 2' : 'Sonic CD',
+    /** @param {string} name @returns {string} */
+    owner: (name) => name.startsWith('sonicteam') ? ''
+      : name.includes('sonic1') ? 'sonic1' : name.includes('sonic2') ? 'sonic2' : 'soniccd',
   },
 };
 /** @type {Record<OriginsKind, OriginsState | null>} */
@@ -1353,6 +1360,8 @@ async function refreshOrigins(kind) {
   const packs = originsElement(kind, 'packs');
   packs.replaceChildren();
   for (const pack of state.packs) {
+    const own = state.files.filter((f) => section.owner(f.name) === pack.game);
+    if (own.length === 0 && !pack.location) continue; // Sonic Origins has none for it.
     const row = document.createElement('div');
     row.className = 'pack';
     const info = document.createElement('div');
@@ -1365,6 +1374,15 @@ async function refreshOrigins(kind) {
       : 'not converted';
     info.append(where);
     row.append(info);
+    if (state.available && own.some((f) => f.location)) {
+      const one = document.createElement('button');
+      one.type = 'button';
+      one.textContent = pack.location ? 'Convert again' : 'Convert';
+      one.title = pack.title + ': ' + section.converted;
+      one.disabled = state.running || packBusy;
+      one.addEventListener('click', () => convertOrigins(kind, pack.game).catch(() => undefined));
+      row.append(one);
+    }
     if (pack.location && !pack.inUse) {
       const remove = document.createElement('button');
       remove.type = 'button';
@@ -1446,13 +1464,13 @@ async function uploadOriginsFiles(kind, files) {
   progress.classList.add('hidden');
   const note = skipped ? ' Skipped ' + skipped + ' other file(s).' : '';
   if (problems.length) originsSay(kind, problems.join(' ') + note, 'warn');
-  else originsSay(kind, 'Uploaded ' + chosen.length + ' file(s).' + note + ' Press Convert when they are all there.', 'ok');
+  else originsSay(kind, 'Uploaded ' + chosen.length + ' file(s).' + note + ' Then convert all games, or one below.', 'ok');
   await Promise.all([refreshAllOrigins(), refreshStatus(), refreshRetro()]);
 }
 
-/** @param {OriginsKind} kind */
-async function convertOrigins(kind) {
-  const response = await api('/api/origins/' + kind + '/convert', { method: 'POST' });
+/** @param {OriginsKind} kind @param {string} [game] the one game to convert, all without it */
+async function convertOrigins(kind, game = '') {
+  const response = await api('/api/origins/' + kind + '/convert' + (game ? '?game=' + encodeURIComponent(game) : ''), { method: 'POST' });
   if (!response.ok) {
     originsSay(kind, await response.text(), 'warn');
     return;
@@ -1549,6 +1567,12 @@ byId('mania-similar').addEventListener('change', async (event) => {
 byId('mania-remixes').addEventListener('change', async (event) => {
   const checked = /** @type {HTMLInputElement} */ (event.target).checked;
   await api('/api/settings?maniaRemixes=' + (checked ? '1' : '0'), { method: 'PUT' });
+  await refreshStatus();
+});
+
+byId('mod-windows').addEventListener('change', async (event) => {
+  const checked = /** @type {HTMLInputElement} */ (event.target).checked;
+  await api('/api/settings?modWindows=' + (checked ? '1' : '0'), { method: 'PUT' });
   await refreshStatus();
 });
 

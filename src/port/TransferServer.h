@@ -65,7 +65,7 @@ struct OriginsHooks {
     std::vector<std::string> fileNames;      ///< The files the converter reads (RSDK::Plus::kOriginsAudioFileNames...).
     std::string packSuffix;                  ///< "<game>" + this: the packs it writes ("-origins-audio.rsdk").
     bool convertible = true;                 ///< This build converts them.
-    std::function<bool()> start;             ///< Starts a conversion; false if one runs. Any thread.
+    std::function<bool(const std::string &game)> start; ///< Starts converting a game ("" for all); false if a conversion runs. Any thread.
     std::function<OriginsState()> status;    ///< Any thread.
 };
 

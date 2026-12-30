@@ -104,6 +104,7 @@ swm::GameSettings ToGameSettings(const RSDK::Plus::Settings &settings)
     converted.maniaAudio   = settings.maniaAudio;
     converted.similarMusic = settings.similarMusic;
     converted.maniaRemixes = settings.maniaRemixes;
+    converted.modWindows   = settings.modWindows;
     return converted;
 }
 
@@ -114,6 +115,7 @@ RSDK::Plus::Settings ToPlusSettings(const swm::GameSettings &settings)
     converted.maniaAudio   = settings.maniaAudio;
     converted.similarMusic = settings.similarMusic;
     converted.maniaRemixes = settings.maniaRemixes;
+    converted.modWindows   = settings.modWindows;
     return converted;
 }
 
@@ -291,12 +293,12 @@ int32 main(int32 argc, char *argv[])
     swm::OriginsHooks audio, video;
     audio.fileNames.assign(std::begin(RSDK::Plus::kOriginsAudioFileNames), std::end(RSDK::Plus::kOriginsAudioFileNames));
     audio.packSuffix = swm::TransferServer::kOriginsPackSuffix;
-    audio.start      = [] { return RSDK::Plus::StartOriginsAudioConversion() != 0; };
+    audio.start      = [](const std::string &game) { return RSDK::Plus::StartOriginsAudioConversion(game.c_str()) != 0; };
     audio.status     = [] { return ToOriginsState(RSDK::Plus::GetOriginsAudioStatus()); };
     video.fileNames.assign(std::begin(RSDK::Plus::kOriginsVideoFileNames), std::end(RSDK::Plus::kOriginsVideoFileNames));
     video.packSuffix  = swm::TransferServer::kOriginsVideoPackSuffix;
     video.convertible = RSDK::Plus::OriginsVideoConversionAvailable() != 0;
-    video.start       = [] { return RSDK::Plus::StartOriginsVideoConversion() != 0; };
+    video.start       = [](const std::string &game) { return RSDK::Plus::StartOriginsVideoConversion(game.c_str()) != 0; };
     video.status      = [] { return ToOriginsState(RSDK::Plus::GetOriginsVideoStatus()); };
     server.SetOriginsHooks(std::move(audio), std::move(video));
     session.server = &server;

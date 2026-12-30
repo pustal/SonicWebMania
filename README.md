@@ -101,8 +101,8 @@ the remote are held for at least a frame, so the game never misses a short press
 - The engine reopens a pack for every file it reads, and the Plus menu can switch to any
   game, so every pack found at launch counts as in use: replacing or moving one copies it
   now and switches at the next start (the page says so), and removing one waits until then.
-- **Sonic Origins audio** and **Sonic Origins videos**: upload Sonic Origins' files, convert them (the TV does
-  it, in the background; the page shows its progress), remove a game's converted audio,
+- **Sonic Origins audio** and **Sonic Origins videos**: upload Sonic Origins' files, convert them (audio and videos
+  separately, for all games or one at a time; the TV does it, in the background, and the page shows its progress), remove a game's converted audio,
   and remove the uploaded files once converted.
 - **Clean up** removes what interrupted uploads, moves and Sonic CD conversions leave
   behind (`.part` and `.conv` files, on the TV and the drives). The app keeps no cache;
@@ -143,16 +143,16 @@ How each game plays depends on what you upload:
   its own, not from its packs. On the transfer page, **Sonic Origins audio** takes them from
   its `image/x64/raw/sound` folder (choose them all at once; the page keeps the ones it
   needs: `HITE_sfx.acb`, and `STH1`, `STH2`, `SCD` `_sfx.acb`, `_music.acb`, `_music.awb`,
-  about 380 MB in all) and **Convert** has the TV write one pack per game,
+  about 380 MB in all) and **Convert all games**, or a single game's **Convert** button, has the TV write one pack per game,
   `<game>-origins-audio.rsdk` (about 30, 70 and 250 MB), next to the files (the section has its own choice of the TV or a USB drive, which
-  starts as "Store packs and mods on"). The Plus menu's Settings can convert too. A
+  starts as "Store packs and mods on"). The Plus menu's Settings can convert too (left and right choose the game). A
   retro game being played restarts when it is done; the uploaded files can then be
   removed. Music loops at Origins' own loop points and the speed shoes play the zone's
   track faster, as in Origins. Sounds then come from Sonic Origins first, then from the
   earlier release's pack, then from Sonic Mania's.
 - **Sonic Origins' videos.** The page's **Sonic Origins videos** section takes the `.usm`
   files from its `image/x64/raw/movie` folder (the ten it lists, about 360 MB; not the `_4k` or
-  `_anim` copies) and **Convert** has the TV turn them into videos the engine plays,
+  `_anim` copies) and **Convert all games**, or a single game's **Convert** button, has the TV turn them into videos the engine plays,
   `<game>-origins-video.rsdk` (Theora, 1024x512). Sonic CD then shows its own opening and
   endings, and each game Origins' animated intro when a new game starts, its outro before the
   credits after the ending, and the Sonic Team logo before the title screen (Start, A or B
@@ -267,6 +267,8 @@ version and the engine it targets) and the game files it replaces.
   moving or removing it is staged and finishes at the next start.
 - **Code mods** (a `LogicFile` in `mod.ini`) are libraries built for one system; those made
   for Windows or desktop Linux don't load on the TV, and the page says so.
+- The engine's blue "Loading mod" windows are off; the checkbox under the mod list, or **Mod
+  loading messages** in the Plus menu's Settings, shows them (`modWindows` in `Plus.ini`).
 - **Clean up** also removes what interrupted mod uploads and moves leave behind
   (`<folder>.part`).
 
@@ -387,6 +389,7 @@ tools/                      rsdk_table.py (compare pack contents), rsdk_v3_conve
 cmake/WriteManifest.cmake       Homebrew Channel manifest for each release
 scripts/make-icon.py        draws the app icon and README logo (original pixel art with the name)
 cmake/RSDKPlatform-webOS.cmake   RSDK platform file (SDL2 backend, our main, static libstdc++)
+cmake/PlusOptionsPatch.cmake     applies patches/plus-options.patch to the engine's copy: one game's conversion, the mod windows' setting
 cmake/SDL2WebOSBackport.cmake    bundles webosbrew's SDL-webOS 2.30 (remote keys, Back/Exit delivery)
 external/                   submodules: the engine and the game (the Plus forks), cpp-httplib, libogg, libtheora
 ```
