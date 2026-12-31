@@ -127,7 +127,7 @@ the first-run screen is done as soon as a retro game can be played.
 
 | Pack | Where it comes from |
 |---|---|
-| Sonic Origins | `Sonic1u.rsdk`, `Sonic2u.rsdk`, `SonicCDu.rsdk` from the game's install folder (`retro`) |
+| Sonic Origins | `Sonic1u.rsdk`, `Sonic2u.rsdk`, `SonicCDu.rsdk` from the game's install folder (`retro`); `Sonic3ku.rsdk` for Sonic 3 & Knuckles (see [below](#sonic-3--knuckles)) |
 | Earlier release | Sonic 1 and 2 (2013): `Data.rsdk` (Android: `Data.rsdk.xmf` in the APK). Sonic CD (2011): `Data.rsdk.xmf` from the mobile app's APK, or `Data.rsdk` from Steam |
 
 How each game plays depends on what you upload:
@@ -143,7 +143,7 @@ How each game plays depends on what you upload:
   its own, not from its packs. On the transfer page, **Sonic Origins audio** takes them from
   its `image/x64/raw/sound` folder (choose them all at once; the page keeps the ones it
   needs: `HITE_sfx.acb`, and `STH1`, `STH2`, `SCD` `_sfx.acb`, `_music.acb`, `_music.awb`,
-  about 380 MB in all) and **Convert** has the TV write one pack per game,
+  and for Sonic 3 & Knuckles `STH3_sfx.acb`, `Music03_S3K.acb`, `Music03_S3K.awb`, about 520 MB in all) and **Convert** has the TV write one pack per game,
   `<game>-origins-audio.rsdk` (about 30, 70 and 250 MB), next to the files (the section has its own choice of the TV or a USB drive, which
   starts as "Store packs and mods on"). The Plus menu's Settings can convert too. A
   retro game being played restarts when it is done; the uploaded files can then be
@@ -219,8 +219,7 @@ How each game plays depends on what you upload:
   same on a computer.
 - Each game keeps its saves (`SGame.bin`, `Achievements.bin`) in `retro/<game>/` in the
   app's data folder; the settings are shared, in `Settings.ini` and `Plus.ini`.
-- Sonic 3 & Knuckles from Origins cannot be played: its game code lives in the Origins
-  program, not in its pack.
+- Sonic 3 & Knuckles' game code is not in its Origins pack: the port has its own (see [below](#sonic-3--knuckles)).
 - All of this is the engine fork's Plus module (`RSDKv5/RSDK/Plus/` in
   RSDKv5-Decompilation-Plus). The app only tells it what the TV knows, through its platform
   API (`RSDK::Plus::AddPackFolder()` and friends): the packs on USB drives, the transfer
@@ -230,6 +229,13 @@ How each game plays depends on what you upload:
   engine keeps them. The retro games no longer need turning on: they are offered whenever
   their packs are there.
 
+
+### Sonic 3 & Knuckles
+
+Sonic 3 & Knuckles has no legacy core: its game logic for the RSDKv5U engine is in `src/sonic3k` and is linked next to
+Sonic Mania's. It plays from Sonic Origins' `Sonic3ku.rsdk`, listed after Sonic 2 in the Games page, and is still being
+written: Angel Island, Hydrocity and Marble Garden can be played, the zones after them not yet. Its sound comes from
+Sonic Origins' audio files, once converted. `-DSWM_SONIC3=OFF` builds the port without the game.
 
 ## Fan games
 
@@ -282,7 +288,7 @@ prints these figures every time):
 | Your `Data.rsdk` | the size of your file |
 | Retro game packs (optional, on the TV or a USB drive) | Origins 17-35 MiB each; earlier releases 43-75 MiB each |
 | Sonic Nexus (optional, on the TV or a USB drive) | ~10 MiB |
-| Sonic Origins' audio (optional) | the uploaded files ~380 MiB (removable once converted); converted packs ~30, 66 and 240 MiB |
+| Sonic Origins' audio (optional) | the uploaded files ~380 MiB, ~500 MiB with Sonic 3 & Knuckles' (removable once converted); converted packs ~30, 66 and 240 MiB, and Sonic 3 & Knuckles' |
 | Sonic Origins' videos (optional) | the uploaded files ~360 MiB (removable once converted); converted packs a few tens of MiB each |
 | Saves and settings | well under 1 MiB (time-attack replays add a little) |
 | Headroom required during an upload | 32 MiB, on top of the file being uploaded |
@@ -387,6 +393,8 @@ tools/                      rsdk_table.py (compare pack contents), rsdk_v3_conve
 cmake/WriteManifest.cmake       Homebrew Channel manifest for each release
 scripts/make-icon.py        draws the app icon and README logo (original pixel art with the name)
 cmake/RSDKPlatform-webOS.cmake   RSDK platform file (SDL2 backend, our main, static libstdc++)
+cmake/Sonic3.cmake               Sonic 3 & Knuckles' game logic (src/sonic3k), option SWM_SONIC3
+cmake/Sonic3GamePatch.cmake      then applies patches/sonic3-game.patch and the sound and sheet caches to the engine's copy
 cmake/SDL2WebOSBackport.cmake    bundles webosbrew's SDL-webOS 2.30 (remote keys, Back/Exit delivery)
 external/                   submodules: the engine and the game (the Plus forks), cpp-httplib, libogg, libtheora
 ```

@@ -30,6 +30,11 @@
 #include <GameMain.h>
 #undef EngineInfo
 
+#if SWM_HAS_SONIC3
+// Sonic 3 & Knuckles' logic (cmake/Sonic3.cmake), linked next to Sonic Mania's.
+#include "sonic3k/Sonic3K.hpp"
+#endif
+
 #include "port/IniEdit.h"
 #include "port/ModLibrary.h"
 #include "port/NetInfo.h"
@@ -54,6 +59,13 @@
 
 #if !RETRO_USE_PLUS
 #error "SonicWebMania needs the engine's Plus module: RETRO_PLUS, RETRO_MOD_LOADER and RETRO_REVISION 3 (see CMakeLists.txt)"
+#endif
+
+#if SWM_HAS_SONIC3
+// The engine's own game ID (Plus.cpp); the Plus platform API has no accessor for it.
+namespace RSDK { namespace Plus { const std::string &CurrentGameId(); } }
+/** The engine's (cmake/Sonic3GamePatch.cmake): decoded sprite sheets are kept for the next scene, or not. */
+void SWM_KeepSpriteSheets(bool keep);
 #endif
 
 namespace
@@ -251,10 +263,30 @@ void ConfigurePlus(const swm::RetroLibrary &retro, const swm::TransferServer *se
     RSDK::Plus::SetFrameCallback(&OnEngineFrame);
 }
 
+#if SWM_HAS_SONIC3
+/**
+ * The engine links the game logic each time it starts an RSDKv5 game: at start and after each switch in
+ * the Plus menu's Games page. Sonic 3 & Knuckles gets its own logic; every other game Sonic Mania's.
+ */
+void LinkChosenGameLogic(RSDK::EngineInfo *info)
+{
+    const bool sonic3 = RSDK::Plus::CurrentGameId() == s3k::kGameId;
+    SWM_KeepSpriteSheets(sonic3); // Its acts follow each other in the middle of the game.
+    if (sonic3)
+        s3k::LinkGameLogic(info);
+    else
+        LinkGameLogicDLL(info);
+}
+#endif
+
 /** Same as RSDK_main() in RSDKv5/main.cpp: link the game logic and run the engine loop. */
 int32 RunEngine(int32 argc, char **argv)
 {
+#if SWM_HAS_SONIC3
+    RSDK::linkGameLogic = (RSDK::LogicLinkHandle)LinkChosenGameLogic;
+#else
     RSDK::linkGameLogic = (RSDK::LogicLinkHandle)LinkGameLogicDLL;
+#endif
 
     RSDK::InitCoreAPI();
     const int32 exitCode = RSDK::RunRetroEngine(argc, argv);
