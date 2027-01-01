@@ -118,13 +118,8 @@ Static RawGlue::st(Cls c)
         debris.u16(fr::kSpritesFile) = debris.u16(fr::kSpritesUsed) = ZoneSprites("Debris.bin");
         return debris;
     }
-    if (c == kExplosion) { // to read: the sprites and the sound of something destroyed
-        static std::int32_t fields[0x14 / 4];
-        const Static explosions{ reinterpret_cast<uint8 *>(fields) };
-        explosions.u16(4)    = Explosion ? Explosion->aniFrames : static_cast<uint16>(-1);
-        explosions.u16(0x10) = Explosion ? Explosion->sfxDestroy : static_cast<uint16>(-1);
-        return explosions;
-    }
+    if (c == kExplosion && Explosion) // laid out as the original's
+        return { reinterpret_cast<uint8 *>(Explosion) };
     if (c == kShield) { // to read: the sound of the fire
         static std::int32_t fields[0x18 / 4];
         const Static shields{ reinterpret_cast<uint8 *>(fields) };
@@ -241,7 +236,7 @@ Ref<std::int32_t> RawGlue::layer(int i, int off)
         return { reinterpret_cast<uint8 *>(&layer->scrollInfo[(off - 0x2040) / 0x14].scrollPos) };
     return { Unknown("a tile layer", off) };
 }
-int RawGlue::ground_layer() { return Zone->fgLayer; }
+int RawGlue::ground_layer() { return Zone->highLayer < LAYER_COUNT ? Zone->highLayer : Zone->fgLayer; }
 std::uint64_t RawGlue::layer_address(int i)
 {
     static std::int32_t nowhere;
@@ -283,6 +278,8 @@ Ref<std::int32_t> RawGlue::scene(SceneField f)
         return { reinterpret_cast<uint8 *>(&S3K_SceneGlobals().transfer.mode) };
     if (f == kSceneStored)
         return { reinterpret_cast<uint8 *>(&S3K_SceneGlobals().transfer.stored) };
+    if (f == kSceneTakeover)
+        return { reinterpret_cast<uint8 *>(&S3K_SceneGlobals().fire.aiz_flag) };
     if (f == kSceneOutside)
         return { reinterpret_cast<uint8 *>(&S3K_SceneGlobals().act_reset) };
     static std::int32_t fromAct[4]; // Icecap's timer and the clock, from its first act into the second

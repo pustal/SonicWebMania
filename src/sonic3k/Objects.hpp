@@ -190,6 +190,7 @@ void BoundsMarker_Register();
 /** its left (0) or right (1) side is no longer locked, for every player. */
 void BoundsMarker_ReleaseLock(uint8 *marker, int side);
 void BoundsMarker_OpenLock(uint8 *marker, int side);
+void BoundsMarker_Apply(uint8 *marker, uint8 *player, bool camera);
 void BoundsMarker_Restore(uint8 *marker, bool smooth);
 
 // ---------------------------------------------------------------------------------------------------
@@ -1216,6 +1217,8 @@ void Player_CarryLeader(uint8 *tails);
 bool HCZ_RunDebris(uint8 *debris, std::uint64_t callback);
 /** The same for a WaterSpout's drops. */
 bool LBZ_RunDebris(uint8 *debris, std::uint64_t callback);
+bool LBZ_DrawDebris(uint8 *debris, std::uint64_t callback);
+bool LBZ_Act2End(std::uint64_t callback);
 /** A Water's state, if it is one of the BigShaker's or of the way into Act 2; it may reset @p water. */
 bool HCZ_RunWater(uint8 *water, std::uint64_t callback);
 /** A step of the CutsceneSeq on the way into Hydrocity Act 2; whether it is done. */
@@ -1290,6 +1293,8 @@ int32 *ActClear_NextAct();
 uint8 *ActClear_NoTimeBonus();
 uint8 *ActClear_Running();
 int32 *ActClear_NoVictory();
+uint8 *ActClear_LongWait();
+int32 *ActClear_NoMusic();
 
 } // namespace s3k
 

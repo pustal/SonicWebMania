@@ -228,10 +228,10 @@ template <class W> inline void rumble_update(int i, W& w) {
     if (w.st(kSoundboard).i32(s3k_soundboard::kBoardFrames+4*i)%6==0) w.shake(0, 0, 2, 1, 1);
 }
 
-/** The Soundboard's StaticUpdate with the only sound there is yet. */
-template <class W> inline void soundboard_static_update(W& w) {
+/** The Soundboard's StaticUpdate; @p others knows the sounds of other objects. */
+template <class W, class F> inline void soundboard_static_update(W& w, F others) {
     s3k_soundboard::static_update(
-        w.st(kSoundboard), w, [&](std::uint64_t f) { return f==kRumbleCheck ? rumble_check(w) : s3k_soundboard::Sound{}; },
+        w.st(kSoundboard), w, [&](std::uint64_t f) { return f==kRumbleCheck ? rumble_check(w) : others(f); },
         [&](std::uint64_t f, int i) {
             if (f==kRumbleUpdate) rumble_update(i, w);
         });

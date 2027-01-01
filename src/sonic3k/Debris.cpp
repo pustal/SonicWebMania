@@ -137,6 +137,10 @@ void Debris_StaticUpdate(void) {}
 void Debris_Draw(void)
 {
     uint8 *e = reinterpret_cast<uint8 *>(SceneInfo->entity);
+    std::uint64_t draw;
+    std::memcpy(&draw, e + 0x138, sizeof(draw)); // the priority byte is 0
+    if (LBZ_DrawDebris(e, draw)) // the fleeing Eggman, with a flame
+        return;
     for (std::size_t off : { std::size_t(0x70), std::size_t(0x90), std::size_t(0xb0) }) {
         Animator *a = AnimatorAt(e, off);
         if (a->frames)

@@ -231,7 +231,7 @@ struct Glue : EntityViews {
                 ICZ_Act2End();
             else if (callback == kLBZActEnd)
                 LBZ_ActEnd();
-            else if (!MGZ_Act2End(callback))
+            else if (!LBZ_Act2End(callback) && !MGZ_Act2End(callback))
                 Report(callback);
         });
     }
@@ -308,6 +308,8 @@ int32 *ActClear_NextAct() { return &clearStatic.next_act; }
 uint8 *ActClear_NoTimeBonus() { return &clearStatic.no_time_bonus; }
 uint8 *ActClear_Running() { return &clearStatic.running; }
 int32 *ActClear_NoVictory() { return &clearStatic.no_victory; }
+uint8 *ActClear_LongWait() { return &clearStatic.long_wait; }
+int32 *ActClear_NoMusic() { return &clearStatic.no_music; }
 
 void ActClear_Register()
 {

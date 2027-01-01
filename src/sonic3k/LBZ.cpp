@@ -2,9 +2,14 @@
 #include "RawGlue.hpp"
 #include "EntityLayout.hpp"
 
+#include "halfway.hpp"
 #include "hang_point.hpp"
 #include "lbz_act_end.hpp"
 #include "lbz_badniks.hpp"
+#include "lbz_ball_shooter.hpp"
+#include "lbz_beam_rocket.hpp"
+#include "lbz_big_arm.hpp"
+#include "lbz_death_egg.hpp"
 #include "lbz_pipes.hpp"
 #include "lbz_rides.hpp"
 #include "lbz_setup.hpp"
@@ -17,6 +22,7 @@ namespace {
 using namespace s3k_raw;
 namespace lb = s3k_lbz;
 namespace hp = s3k_hang_point;
+namespace hw = s3k_halfway;
 
 RawGlue w;
 
@@ -53,10 +59,26 @@ void (*LBZ_SpaceLines(std::uint64_t callback))(ScanlineInfo *)
 
 bool LBZ_RunDebris(uint8 *debris, std::uint64_t callback)
 {
-    if (callback != lb::kSpoutDrop)
+    const Ent d{ debris };
+    switch (callback) {
+        case lb::kSpoutDrop: lb::spout_drop(d, w); return true;
+        default: return lb::run_egg_debris(d, callback, w);
+    }
+}
+bool LBZ_DrawDebris(uint8 *debris, std::uint64_t callback)
+{
+    if (callback != lb::kEggmanDrawn)
         return false;
-    lb::spout_drop(Ent{ debris }, w);
+    lb::fleeing_draw({ debris }, w);
     return true;
+}
+bool LBZ_Act2End(std::uint64_t callback)
+{
+    switch (callback) {
+        case lb::kAfterResults: lb::after_results(w); return true;
+        case lb::kAfterCapsule: lb::after_capsule(w); return true;
+        default: return false;
+    }
 }
 
 void LBZ_ActEnd() { lb::act_end(w); }
@@ -243,6 +265,24 @@ void LBZ_Register()
             RSDK.SetEditableVar(VAR_UINT8, "direction", id, s3k_layout::host(0x56));
         },
         [](ObjectRaw *object) { KeepHeader(object, hp::static_load); });
+    RegisterRaw<0xc8>(
+        kBallShooter, "BallShooter", 0xf4, [] { lb::shooter_update(RawSelf(), w); }, nullptr, [] { lb::shooter_draw(RawSelf(), w); },
+        [](void *data) { lb::shooter_create(RawSelf(), Data(data), w); }, [] { lb::shooter_stage_load(w); },
+        [] { RSDK.SetEditableVar(VAR_INT8, "type", Id(kBallShooter), lb::kShooterType); },
+        [](ObjectRaw *object) { KeepHeader(object, lb::shooter_static_load); });
+    RegisterRaw<0x180>(
+        kBeamRocket, "BeamRocket", 0xa, [] { lb::rocket_update(RawSelf(), w); }, nullptr, [] { lb::rocket_draw(RawSelf(), w); },
+        [](void *) { lb::rocket_create(RawSelf(), w); }, [] { lb::rocket_stage_load(w); }, nullptr, nullptr);
+    RegisterRaw<0x168>(
+        kBigArm, "BigArm", 0x18, [] { lb::arm_update(RawSelf(), w); }, [] { lb::arm_static_update(w); }, [] { lb::arm_draw(RawSelf(), w); },
+        [](void *data) { lb::arm_create(RawSelf(), data != nullptr, w); }, [] { lb::arm_stage_load(w); },
+        [] { RSDK.SetEditableVar(VAR_ENUM, "darkSky", Id(kBigArm), lb::kArmKind); },
+        [](ObjectRaw *object) { KeepHeader(object, lb::arm_static_load); });
+    RegisterRaw<0xa8>(
+        kHalfway, "Halfway", 0x14, [] { hw::update(RawSelf(), w); }, [] { hw::static_update(w); }, [] { w.draw(RawSelf(), hw::kSprite); },
+        [](void *data) { hw::create(RawSelf(), static_cast<int>(Data(data)), w); }, [] { hw::stage_load(w); },
+        [] { RSDK.SetEditableVar(VAR_UINT8, "type", Id(kHalfway), hw::kType); },
+        [](ObjectRaw *object) { KeepHeader(object, hw::static_load); });
 }
 
 } // namespace s3k

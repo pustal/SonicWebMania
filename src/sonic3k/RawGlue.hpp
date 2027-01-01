@@ -352,7 +352,7 @@ struct RawGlue {
     }
     Ref<std::int32_t> stood(int player, int axis) { return { reinterpret_cast<uint8 *>(Platform_Stood(player, axis)) }; }
     void run_gravity(Ent p) { Player_RunGravity(p.p); }
-    Ref<std::uint16_t> player_key(int off) { return { reinterpret_cast<uint8 *>(&Player->sidekick.history[(off - 0x1178) / 2]) }; }
+    Ref<std::uint16_t> player_key(int off) { return { reinterpret_cast<uint8 *>(&Player->sidekick) + (off - 0x1178) }; }
 
     // Marble Garden.
     int layer_called(const char *name) { return RSDK.GetTileLayerID(name); }
@@ -429,6 +429,7 @@ struct RawGlue {
         RSDK.SetLimitedFade(static_cast<uint8>(to), static_cast<uint8>(a), static_cast<uint8>(b), static_cast<int16>(part), first, last);
     }
     void open_lock(Ent marker, int side) { BoundsMarker_OpenLock(marker.p, side); }
+    void apply_marker(Ent marker, Ent player, bool camera) { BoundsMarker_Apply(marker.p, player.p, camera); }
     void restore_marker(Ent marker, bool smooth) { BoundsMarker_Restore(marker.p, smooth); }
     void new_player(Ent p) { Player_MakeAnew(p.p); }
     void fly(Ent p) { Player_StartFlying(p.p); }
@@ -449,6 +450,11 @@ struct RawGlue {
     {
         RSDK.CopyTileLayer(static_cast<uint16>(to), x, y, static_cast<uint16>(from), from_x, from_y, width, height);
     }
+    Ref<std::uint8_t> long_wait() { return { ActClear_LongWait() }; }
+    Ref<std::int32_t> no_music() { return { reinterpret_cast<uint8 *>(ActClear_NoMusic()) }; }
+    Ref<std::int32_t> no_join() { return { reinterpret_cast<uint8 *>(&Player->sidekick.no_join) }; }
+    void stop_channel(int channel) { RSDK.StopChannel(static_cast<uint32>(channel)); }
+    void set_scene(const char *category, const char *name) { RSDK.SetScene(category, name); }
     Ref<std::int32_t> no_victory() { return { reinterpret_cast<uint8 *>(ActClear_NoVictory()) }; }
     void draw_tiles(Ent e, int tiles, int width, int height, int place)
     {

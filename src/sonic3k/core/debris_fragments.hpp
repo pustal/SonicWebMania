@@ -99,4 +99,12 @@ template <class W> inline void hurt_players(Ent e, W& w) {
     });
 }
 
+/** a Debris' speed by @p index from its static's table, to the other side if it is turned. */
+template <class W> inline void speed(Ent d, int index, W& w) {
+    const Static st = w.st(kDebris);
+    const std::int32_t vx = st.i32(kSpeeds+8*index);
+    d.i32(0x18) = d.u8(0x56) & 1 ? static_cast<std::int32_t>(0u-static_cast<std::uint32_t>(vx)) : vx;
+    d.i32(0x1c) = static_cast<std::int32_t>(st.i32(kSpeeds+4+8*index));
+}
+
 }  // namespace s3k_fragments

@@ -234,7 +234,7 @@ How each game plays depends on what you upload:
 
 Sonic 3 & Knuckles has no legacy core: its game logic for the RSDKv5U engine is in `src/sonic3k` and is linked next to
 Sonic Mania's. It plays from Sonic Origins' `Sonic3ku.rsdk`, listed after Sonic 2 in the Games page, and is still being
-written: Angel Island, Hydrocity, Marble Garden, Carnival Night, Icecap and the first act of Launch Base can be played; what comes after it is not there yet. Its sound comes from
+written: Angel Island, Hydrocity, Marble Garden, Carnival Night, Icecap and Launch Base can be played; what comes after it is not there yet. Its sound comes from
 Sonic Origins' audio files, once converted. `-DSWM_SONIC3=OFF` builds the port without the game.
 
 ## Fan games

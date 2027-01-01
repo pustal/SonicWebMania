@@ -51,7 +51,7 @@ inline void hover_starts(Ent e) {
     e.i32(kHoverBy) = 0x1000;
 }
 
-template <class W> inline bool create_common(Ent e, W& w) {
+template <class W> inline bool create_common(Ent e, W& w, bool ridden = false) {
     const Static st = w.st(kEggMobile);
     e.i32(0x108) = e.i32(8);
     e.i32(0x10c) = e.i32(0xc);
@@ -59,8 +59,9 @@ template <class W> inline bool create_common(Ent e, W& w) {
     e.i32(0x24) = 0x800000;
     w.anim(e, kBody, st.u16(4), 0, true, 0);
     w.anim(e, kFlame, st.u16(4), 8, true, 0);
-    w.anim(e, kEggman, eggman(w), 8, true, 0);
-    e.u8(0x57) = w.zone().u8(0x25e);
+    if (ridden) e.u8(kNoEggman) = 1;
+    else w.anim(e, kEggman, eggman(w), 8, true, 0);
+    e.u8(0x57) = w.zone().u8(ridden ? 0x261 : 0x25e);
     e.u8(0x5b) = static_cast<std::uint8_t>(e.u8(0x5b)|1);
     if (!w.in_game()) return false;
     e.u8(0x54) = 2;
@@ -91,33 +92,34 @@ template <class W> inline void main(Ent e, W& w) {
     e.u64(kExplosions) = spawner.address();
 }
 
-template <class W> inline void expressions(Ent e, W& w) {
+template <class W> inline void expressions(Ent e, int sprite, std::uint64_t beaten_at, std::uint64_t timer_at, int laughed, W& w) {
     constexpr int kIdle = 8, kSetLaugh = 9, kLaugh = 10, kHit = 11, kDefeated = 12;
-    auto show = [&](int animation, bool force) { w.anim(e, kEggman, eggman(w), animation, force, 0); };
-    auto at_end = [&] { return e.i32(kEggman+8)==e.u16(kEggman+0x16)-1; };
-    if (*reinterpret_cast<const std::uint8_t*>(static_cast<std::uintptr_t>(e.u64(kBeaten)))!=0||e.u16(0x3e)==0) {
+    auto show = [&](int animation, bool force) { w.anim(e, sprite, eggman(w), animation, force, 0); };
+    auto at_end = [&] { return e.i32(sprite+8)==e.u16(sprite+0x16)-1; };
+    if (*reinterpret_cast<const std::uint8_t*>(static_cast<std::uintptr_t>(beaten_at))!=0||e.u16(0x3e)==0) {
         show(kDefeated, false);
         return;
     }
     const Ent player = w.entity(0);
     const bool hurt = player.u64(0xf0)==kPlayerHurt;
     std::int32_t timer;
-    std::memcpy(&timer, reinterpret_cast<const void*>(static_cast<std::uintptr_t>(e.u64(kHitTimerAt))), 4);
-    const int animation = e.u16(kEggman+0xc);
+    std::memcpy(&timer, reinterpret_cast<const void*>(static_cast<std::uintptr_t>(timer_at)), 4);
+    const int animation = e.u16(sprite+0xc);
     if (timer>0||animation==kSetLaugh) {
         if (timer<=0&&!at_end()) return;
         show(timer>0 ? kHit : kIdle, false);
-        e.u8(kLaughed) = 0;
-    } else if (e.u8(kLaughed)==0) {
+        e.u8(laughed) = 0;
+    } else if (e.u8(laughed)==0) {
         show(kIdle, false);
         if (!hurt||player.i32(0x1ac)>2) return;
         show(kLaugh, true);
-        e.u8(kLaughed) = 1;
+        e.u8(laughed) = 1;
     } else {
         if (animation==kLaugh&&at_end()) show(kIdle, false);
-        if (!hurt&&e.u16(kEggman+0xc)!=kLaugh) e.u8(kLaughed) = 0;
+        if (!hurt&&e.u16(sprite+0xc)!=kLaugh) e.u8(laughed) = 0;
     }
 }
+template <class W> inline void expressions(Ent e, W& w) { expressions(e, kEggman, e.u64(kBeaten), e.u64(kHitTimerAt), kLaughed, w); }
 
 template <class W> inline void away(Ent e, W& w) {
     switch (next_state(e, 0x60)) {

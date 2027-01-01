@@ -13,6 +13,7 @@
 #include "generic_trigger.hpp"
 #include "lbz_act_end.hpp"
 #include "lbz_egg_mobile.hpp"
+#include "lbz_ride.hpp"
 
 namespace s3k {
 
@@ -64,12 +65,14 @@ void GenericTrigger_Serialize()
     RSDK.SetEditableVar(VAR_BOOL, "allPlayers", id, 0x6c);
 }
 
-// Types 2 and 3 are those of Launch Base.
+// Types 1 to 3 are those of Launch Base.
 void EggMobile_Update()
 {
     const Ent e = RawSelf();
     if (s3k_lbz::is_lift(e))
         s3k_lbz::lift_update(e, w);
+    else if (s3k_lbz::is_ride(e))
+        s3k_lbz::ride_update(e, w);
     else
         em::update(e, w);
 }
@@ -78,6 +81,8 @@ void EggMobile_Create(void *)
     const Ent e = RawSelf();
     if (s3k_lbz::is_lift(e))
         s3k_lbz::lift_create(e, w);
+    else if (s3k_lbz::is_ride(e))
+        s3k_lbz::ride_create(e, w);
     else
         em::create(e, w);
 }
@@ -110,6 +115,8 @@ void Knuckles_Update()
         s3k_cnz::knux_update(e, w);
     else if (s3k_lbz::is_end_knux(e))
         s3k_lbz::knux_update(e, w);
+    else if (s3k_lbz::is_guard_knux(e))
+        s3k_lbz::guard_update(e, w);
     else
         ae::update(e, w);
 }
@@ -122,6 +129,8 @@ void Knuckles_Create(void *)
         s3k_cnz::knux_create(e, w);
     else if (s3k_lbz::is_end_knux(e))
         s3k_lbz::knux_create(e, w);
+    else if (s3k_lbz::is_guard_knux(e))
+        s3k_lbz::guard_create(e, w);
     else
         ae::create(e, w);
 }
@@ -130,6 +139,8 @@ void Knuckles_Draw()
     const Ent e = RawSelf();
     if (s3k_lbz::is_end_knux(e))
         s3k_lbz::knux_draw(e, w);
+    else if (s3k_lbz::is_guard_knux(e))
+        s3k_lbz::guard_draw(e, w);
     else
         ae::draw(e, w);
 }

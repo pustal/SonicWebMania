@@ -99,6 +99,7 @@ enum Cls : int {
     kKeroppo, kLaser, kMoeve, kDenden,
     kTwinHammer, kLatchCrate, kFXFade,
     kBreakablePipe, kWaterSpout, kSpinLauncher, kScanLaser, kHangPoint, kBeamRocket, kBigArm,
+    kBallShooter, kHalfway,
     kClassCount
 };
 
@@ -125,6 +126,7 @@ enum SceneField : int {
     kSceneClock,
     kSceneStored = kSceneClock+3,
     kSceneUpsideDown,   // +a byte: the way things fall, 0 down
+    kSceneTakeover,     // +1 as Angel Island's fire takes over into its second act
 };
 
 /** A hitbox in pixels. */

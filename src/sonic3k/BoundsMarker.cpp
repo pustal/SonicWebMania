@@ -310,6 +310,12 @@ void BoundsMarker_OpenLock(uint8 *marker, int side)
 {
     OnMarker(marker, [&](sb::BoundsMarker &m, Glue &glue) { sb::open_lock(m, static_cast<uint8>(side), glue.zone, glue); });
 }
+void BoundsMarker_Apply(uint8 *marker, uint8 *player, bool camera)
+{
+    OnMarker(marker, [&](sb::BoundsMarker &m, Glue &glue) {
+        sb::apply(m, *glue.player_at(static_cast<uint16>(RSDK.GetEntitySlot(player))), camera, glue.zone, glue.screens, Player ? Player->classID : 0, glue);
+    });
+}
 void BoundsMarker_Restore(uint8 *marker, bool smooth)
 {
     OnMarker(marker, [&](sb::BoundsMarker &m, Glue &glue) { sb::restore(m, smooth, glue.zone, glue); });

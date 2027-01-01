@@ -3,6 +3,7 @@
 #include "EntityLayout.hpp"
 
 #include "drill_mobile.hpp"
+#include "lbz_ride.hpp"
 #include "mgz_act2.hpp"
 #include "mgz_badniks.hpp"
 #include "mgz_gakin.hpp"
@@ -70,7 +71,11 @@ void MGZ_Register()
 {
     // Before the DashWheel, whose StageLoad adds a sound.
     RegisterRaw<0x60>(
-        kSoundboard, "Soundboard", 0x548, nullptr, [] { pc::soundboard_static_update(w); }, nullptr, nullptr,
+        kSoundboard, "Soundboard", 0x548, nullptr, [] {
+            pc::soundboard_static_update(w, [](std::uint64_t check) {
+                return check == s3k_lbz::kDeathEggRumble ? s3k_lbz::egg_rumble(w) : s3k_soundboard::Sound{};
+            });
+        }, nullptr, nullptr,
         [] { s3k_soundboard::stage_load(w.st(kSoundboard)); }, nullptr,
         [](ObjectRaw *object) { KeepHeader(object, s3k_soundboard::static_load); });
     RegisterRaw<0x98>(
