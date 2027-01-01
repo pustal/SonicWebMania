@@ -2,10 +2,13 @@
 #include "RawGlue.hpp"
 #include "EntityLayout.hpp"
 
+#include "hang_point.hpp"
 #include "lbz_act_end.hpp"
 #include "lbz_badniks.hpp"
+#include "lbz_pipes.hpp"
 #include "lbz_rides.hpp"
 #include "lbz_setup.hpp"
+#include "lbz_space.hpp"
 
 namespace s3k {
 
@@ -13,6 +16,7 @@ namespace {
 
 using namespace s3k_raw;
 namespace lb = s3k_lbz;
+namespace hp = s3k_hang_point;
 
 RawGlue w;
 
@@ -34,12 +38,33 @@ bool LBZ_RunPlatform(uint8 *platform, std::uint64_t callback)
     return true;
 }
 
+void (*LBZ_SpaceLines(std::uint64_t callback))(ScanlineInfo *)
+{
+    static_assert(sizeof(ScanlineInfo) == 16 && offsetof(ScanlineInfo, position) == 0);
+    const auto run = [](std::uint64_t which, ScanlineInfo *lines) { lb::space_scan(which, { reinterpret_cast<uint8 *>(lines) }, w); };
+    static const auto scan = run;
+    switch (callback) {
+        case lb::kScanSpace: return [](ScanlineInfo *lines) { scan(lb::kScanSpace, lines); };
+        case lb::kScanSky: return [](ScanlineInfo *lines) { scan(lb::kScanSky, lines); };
+        case lb::kScanSky2: return [](ScanlineInfo *lines) { scan(lb::kScanSky2, lines); };
+        default: return [](ScanlineInfo *lines) { scan(lb::kScanPlain, lines); };
+    }
+}
+
+bool LBZ_RunDebris(uint8 *debris, std::uint64_t callback)
+{
+    if (callback != lb::kSpoutDrop)
+        return false;
+    lb::spout_drop(Ent{ debris }, w);
+    return true;
+}
+
 void LBZ_ActEnd() { lb::act_end(w); }
 
 void LBZ_Register()
 {
     RegisterRaw<0x70>(
-        kLBZSetup, "S3K_LBZSetup", 0x78, nullptr,
+        kLBZSetup, "S3K_LBZSetup", 0x7c, nullptr, // and the time of the sea
         [] {
             if (Zone)
                 lb::setup_static_update(w);
@@ -173,6 +198,51 @@ void LBZ_Register()
             RSDK.SetEditableVar(VAR_BOOL, "isSolid", id, lb::kCrateSolid);
         },
         nullptr);
+    RegisterRaw<0x98>(
+        kBreakablePipe, "BreakablePipe", 0x12c, [] { lb::pipe_update(RawSelf(), w); }, nullptr, [] { w.draw(RawSelf(), lb::kPipeSprite); },
+        [](void *) { lb::pipe_create(RawSelf(), w); }, [] { lb::pipe_stage_load(w); },
+        [] { RSDK.SetEditableVar(VAR_UINT16, "spoutID", Id(kBreakablePipe), lb::kPipeSpout); },
+        [](ObjectRaw *object) { KeepHeader(object, lb::pipe_static_load); });
+    RegisterRaw<0xc0>(
+        kWaterSpout, "WaterSpout", 0x6, [] { lb::spout_update(RawSelf(), w); }, nullptr, [] { lb::spout_draw(RawSelf(), w); },
+        [](void *data) { lb::spout_create(RawSelf(), static_cast<uint8>(Data(data)), w); }, [] { lb::spout_stage_load(w); },
+        [] {
+            const uint8 id = Id(kWaterSpout);
+            RSDK.SetEditableVar(VAR_INT8, "type", id, lb::kSpoutType);
+            RSDK.SetEditableVar(VAR_INT16, "subtype", id, lb::kSpoutHeight);
+            RSDK.SetEditableVar(VAR_INT32, "parameter", id, lb::kSpoutTag);
+            RSDK.SetEditableVar(VAR_BOOL, "activated", id, lb::kSpoutOn);
+            RSDK.SetEditableVar(VAR_INT32, "forceOffset", id, lb::kSpoutLower);
+        },
+        [](ObjectRaw *object) { KeepHeader(object, lb::spout_static_load); });
+    RegisterRaw<0xa0>(
+        kSpinLauncher, "SpinLauncher", 0x8, [] { lb::spin_update(RawSelf(), w); }, nullptr, [] { w.draw(RawSelf(), lb::kSpinSprite); },
+        [](void *) { lb::spin_create(RawSelf(), w); }, [] { lb::spin_stage_load(w); },
+        [] {
+            const uint8 id = Id(kSpinLauncher);
+            RSDK.SetEditableVar(VAR_UINT8, "direction", id, s3k_layout::host(0x56));
+            RSDK.SetEditableVar(VAR_UINT8, "power", id, lb::kSpinPower);
+        },
+        [](ObjectRaw *object) { KeepHeader(object, lb::spin_static_load); });
+    RegisterRaw<0xa0>(
+        kScanLaser, "ScanLaser", 0x8, [] { lb::scan_update(RawSelf(), w); }, nullptr, [] { w.draw(RawSelf(), lb::kScanSprite); },
+        [](void *data) { lb::scan_create(RawSelf(), static_cast<uint8>(Data(data)), w); }, [] { lb::scan_stage_load(w); },
+        [] {
+            const uint8 id = Id(kScanLaser);
+            RSDK.SetEditableVar(VAR_INT32, "interval", id, lb::kScanEvery);
+            RSDK.SetEditableVar(VAR_INT32, "length", id, lb::kScanLength);
+        },
+        [](ObjectRaw *object) { KeepHeader(object, lb::spin_static_load); });
+    RegisterRaw<0xa0>(
+        kHangPoint, "HangPoint", 0x40, [] { hp::update(RawSelf(), w); }, [] { hp::static_update(w); }, [] { hp::draw(RawSelf(), w); },
+        [](void *) { hp::create(RawSelf(), w); }, [] { hp::stage_load(w); },
+        [] {
+            const uint8 id = Id(kHangPoint);
+            RSDK.SetEditableVar(VAR_INT32, "length", id, hp::kLength);
+            RSDK.SetEditableVar(VAR_UINT8, "speed", id, hp::kSpeed);
+            RSDK.SetEditableVar(VAR_UINT8, "direction", id, s3k_layout::host(0x56));
+        },
+        [](ObjectRaw *object) { KeepHeader(object, hp::static_load); });
 }
 
 } // namespace s3k

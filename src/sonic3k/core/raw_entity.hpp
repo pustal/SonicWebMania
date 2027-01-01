@@ -98,6 +98,7 @@ enum Cls : int {
     kSlapLauncher, kTeacup, kPneumaticTube, kZipline,
     kKeroppo, kLaser, kMoeve, kDenden,
     kTwinHammer, kLatchCrate, kFXFade,
+    kBreakablePipe, kWaterSpout, kSpinLauncher, kScanLaser, kHangPoint, kBeamRocket, kBigArm,
     kClassCount
 };
 

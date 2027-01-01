@@ -47,9 +47,12 @@ void FarLines(ScanlineInfo *lines) { Lines(lines, 0, ic::kFarBelow); }
 
 void RawGlue::layer_scanline(int i, std::uint64_t callback)
 {
-    if (s3k_lbz::is_space_scan(callback)) // Launch Base 2's are not made yet: the layer keeps its usual lines
+    TileLayer *layer = RSDK.GetTileLayer(static_cast<uint16>(i));
+    if (!layer)
         return;
-    if (TileLayer *layer = RSDK.GetTileLayer(static_cast<uint16>(i)))
+    if (s3k_lbz::is_space_scan(callback))
+        layer->scanlineCallback = LBZ_SpaceLines(callback);
+    else
         layer->scanlineCallback = callback == ic::kScanNear ? NearLines : callback == ic::kScanFar ? FarLines : PlainLines;
 }
 

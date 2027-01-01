@@ -3,6 +3,7 @@
 
 #include "generic_trigger.hpp"
 #include "hcz_transition.hpp"
+#include "lbz_space.hpp"
 #include "mgz_setup.hpp"
 
 namespace s3k_icz {
@@ -84,7 +85,11 @@ template <class W> inline void colours(W& w) {
 
 // --- The background's layers ---
 template <class W> inline void show_layers(std::uint64_t which, W& w) {
-    if (which!=kShowIntroFar&&which!=kShowIntroNear&&which!=kShowSkew&&which!=kShowOutside) return;   // none, or Launch Base 2's (not here)
+    if (s3k_lbz::is_space_show(which)) {   // Launch Base 2's
+        s3k_lbz::space_show(which, w);
+        return;
+    }
+    if (which!=kShowIntroFar&&which!=kShowIntroNear&&which!=kShowSkew&&which!=kShowOutside) return;
     const Static st = w.st(kICZSetup);
     const int screen = w.st(kBGSwitch).i32(kSwitchScreen);
     if (which==kShowIntroFar||which==kShowIntroNear) {

@@ -66,7 +66,8 @@ struct Glue {
             load(e, self);
         }
         store(e, self);
-        if (AIZEnd_RunDebris(self, callback) || HCZ_RunDebris(self, callback)) { // FlameMobile's splashes and shots, a Gusher's pieces
+        if (AIZEnd_RunDebris(self, callback) || HCZ_RunDebris(self, callback)
+            || LBZ_RunDebris(self, callback)) { // FlameMobile's splashes and shots, a Gusher's pieces, a WaterSpout's drops
             if (reinterpret_cast<Entity *>(self)->classID != Debris->classID) {
                 gone = true;
                 return false;

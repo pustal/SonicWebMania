@@ -493,9 +493,11 @@ void Water_Create(void *data)
                Context(), glue);
 }
 
+/** Before any class's StageLoad: the stage's setup, which may come first, chooses the palette. */
+void Water_StaticLoad(void *water) { sw::static_load(static_cast<ObjectWater *>(water)->body); }
+
 void Water_StageLoad(void)
 {
-    sw::static_load(Water->body);
     Water->body.class_id = Water->classID;
     Water->wakeAnimator  = {};
     Glue glue(Water->body);
@@ -559,7 +561,7 @@ void Water_Register()
 {
     RSDK.RegisterObject(reinterpret_cast<void **>(&Water), "Water", sizeof(EntityWater), sizeof(ObjectWater), Water_Update,
                         Water_LateUpdate, Water_StaticUpdate, Water_Draw, Water_Create, Water_StageLoad, nullptr, nullptr,
-                        Water_Serialize, nullptr);
+                        Water_Serialize, Water_StaticLoad);
 }
 
 } // namespace s3k

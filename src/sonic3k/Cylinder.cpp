@@ -1,8 +1,9 @@
 // Sonic 3 & Knuckles for the RSDKv5U engine.
-#include "Objects.hpp"
+#include "RawGlue.hpp"
 
 #include "EntityLayout.hpp"
 #include "cylinder.hpp"
+#include "lbz_cylinder.hpp"
 
 namespace s3k {
 
@@ -103,8 +104,16 @@ struct Glue {
     void run_state(cy::CylinderEntity &, std::uint64_t) {} // only State_Tree is ever set
 };
 
+bool Lies(const uint8 *e) { return e[s3k_lbz::kCylType] == s3k_lbz::kTypeLies; }
+
 void Cylinder_Update(void)
 {
+    if (Lies(RawSelf().p)) {
+        RawGlue w;
+        if (Player && Zone)
+            s3k_lbz::cylinder_update(RawSelf(), w);
+        return;
+    }
     Glue glue{ reinterpret_cast<uint8 *>(SceneInfo->entity) };
     cy::CylinderEntity self;
     Load(self, glue.self);
@@ -121,6 +130,12 @@ void Cylinder_Draw(void) {} // never visible: the tree is made of the scene's ti
 void Cylinder_Create(void *data)
 {
     (void)data;
+    if (Lies(RawSelf().p)) {
+        RawGlue w;
+        if (Zone)
+            s3k_lbz::cylinder_create(RawSelf(), w);
+        return;
+    }
     Glue glue{ reinterpret_cast<uint8 *>(SceneInfo->entity) };
     cy::CylinderEntity self;
     Load(self, glue.self);

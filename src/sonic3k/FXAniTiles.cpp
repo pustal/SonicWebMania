@@ -1,5 +1,5 @@
 // Sonic 3 & Knuckles for the RSDKv5U engine.
-#include "Objects.hpp"
+#include "RawGlue.hpp"
 
 #include "EntityLayout.hpp"
 #include "fx_ani_tiles.hpp"
@@ -89,6 +89,14 @@ void FXAniTiles_Register()
     RSDK.RegisterObject(reinterpret_cast<void **>(&FXAniTiles), "FXAniTiles", sizeof(EntityFXAniTiles), sizeof(ObjectFXAniTiles),
                         FXAniTiles_Update, FXAniTiles_LateUpdate, FXAniTiles_StaticUpdate, FXAniTiles_Draw, FXAniTiles_Create,
                         FXAniTiles_StageLoad, nullptr, nullptr, FXAniTiles_Serialize, nullptr);
+}
+
+void RawGlue::update_ani_tiles(s3k_raw::Ent e)
+{
+    fx::AniTiles t;
+    load(t, e.p);
+    Glue glue{ e.p };
+    fx::update(t, glue);
 }
 
 } // namespace s3k

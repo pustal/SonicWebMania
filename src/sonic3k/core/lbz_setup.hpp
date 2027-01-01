@@ -11,6 +11,7 @@ using namespace s3k_raw;
 // S3K_LBZSetup's static.
 constexpr int kDeathEggSprites = 4, kDeathEgg = 8, kLampTimer = 0x28, kLampStep = 0x29, kLayerSky = 0x2a, kLayerSky2 = 0x2c, kLayerMask = 0x2e,
               kScrollBy = 0x30, kScroll = 0x34, kScrollTo = 0x38, kLandSound = 0x3c, kLampsOff = 0x40, kStarted = 0x44, kFade = 0x48, kTilesDown = 0x50;
+constexpr int kSeaTime = 0x78;
 constexpr std::uint64_t kTriggers[14] = {0x230250, 0x2309c0, 0x2302d0, 0x2300e0, 0x230600, 0x230be0, 0x230960,
                                          0x2311b0, 0x231040, 0x22fa00, 0x2303c0, 0x230000, 0x230db0, 0x230d40};
 constexpr std::uint64_t kTriggerWalls = kTriggers[7], kTriggerLand = kTriggers[10], kTriggerFall = kTriggers[13];
@@ -161,6 +162,7 @@ template <class W> inline void setup_static_update(W& w) {
         st.i32(kStarted) = 1;
     } else {
         setup_lamps(w);
+        st.u16(kSeaTime) = static_cast<std::uint16_t>((st.u16(kSeaTime)+1) & 0xff);
         setup_scroll(w);
     }
     setup_space(w);

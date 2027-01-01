@@ -1214,6 +1214,8 @@ void ICZ_SwingParts(uint8 *platform, int frame);
 void Player_CarryLeader(uint8 *tails);
 /** The same for a Gusher's bricks and spray (HCZ.cpp). */
 bool HCZ_RunDebris(uint8 *debris, std::uint64_t callback);
+/** The same for a WaterSpout's drops. */
+bool LBZ_RunDebris(uint8 *debris, std::uint64_t callback);
 /** A Water's state, if it is one of the BigShaker's or of the way into Act 2; it may reset @p water. */
 bool HCZ_RunWater(uint8 *water, std::uint64_t callback);
 /** A step of the CutsceneSeq on the way into Hydrocity Act 2; whether it is done. */

@@ -17,6 +17,7 @@
 #include "icz_setup.hpp"
 #include "lbz_act_end.hpp"
 #include "lbz_setup.hpp"
+#include "lbz_space.hpp"
 #include "hcz_flood.hpp"
 #include "mgz_act2.hpp"
 #include "mgz_setup.hpp"
@@ -557,6 +558,14 @@ void RawGlue::run_trigger(std::uint64_t callback, Ent e)
         case s3k_lbz::kTriggerKnuckles:
         case s3k_lbz::kTriggerClears:
         case s3k_lbz::kTriggerBreaks: s3k_lbz::end_trigger(callback, *this); break;
+        case s3k_lbz::kTriggerHangs:
+        case s3k_lbz::kTriggerPasses:
+        case s3k_lbz::kTriggerMobile:
+        case s3k_lbz::kTriggerArena:
+        case s3k_lbz::kTriggerThrown:
+        case s3k_lbz::kTriggerFades:
+        case s3k_lbz::kTriggerMusic:
+        case s3k_lbz::kTriggerJumps: s3k_lbz::space_trigger(callback, e, *this); break;
         case gt::kNextLevel:
             gt::next_level(e, *this);
             // The players fall for the fade's 103 frames, longer than the bounds are deep below Angel Island: on the way to

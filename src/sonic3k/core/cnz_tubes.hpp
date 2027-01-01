@@ -193,8 +193,8 @@ template <class W> inline void tubes_stage_load(W& w) {
 
 // ---------------------------------------------------------------------------------------------------------- TransportTube
 
-constexpr std::uint64_t kTubeCorner = 0x1b6510, kTubeExit = 0x1b5e00;
-constexpr int kTubeType = 0x70, kTubeWays = 0x71, kTubeCount = 0x74, kTubeSpeeds = 0x78, kTubeChoice = 0xb8, kTubeTimers = 0xd8;
+constexpr std::uint64_t kTubeCorner = 0x1b6510, kTubeExit = 0x1b5e00, kTubeEnd = 0x1b6300, kTubeOnWay = 0x1b6170;
+constexpr int kTubeType = 0x70, kTubeWays = 0x71, kTubeCount = 0x74, kTubeSpeeds = 0x78, kTubeChoice = 0xb8, kTubeTimers = 0xd8, kTubeComes = 0xe8;
 constexpr int kTubeNext = 4;       // the static's
 constexpr int kTubeNear = 0xc0;    // pixels, squared
 
@@ -220,7 +220,7 @@ template <class W> inline void tube_create(Ent e, W& w) {
     e.u8(0x54) = 4;
     e.i32(0x20) = 0xc00000;
     e.i32(0x24) = 0xc00000;
-    constexpr std::uint64_t states[7] = {kTubeCorner, 0x1b6670, 0x1b6300, 0x1b6300, 0x1b6170, 0x1b5fd0, kTubeExit};
+    constexpr std::uint64_t states[7] = {kTubeCorner, 0x1b6670, kTubeEnd, kTubeEnd, kTubeOnWay, 0x1b5fd0, kTubeExit};
     if (e.u8(kTubeType)<7) set_state(e, 0x60, states[e.u8(kTubeType)]);
     tube_ways(e);
 }
@@ -275,8 +275,57 @@ template <class W> inline void tube_players(Ent e, bool corner, W& w) {
         w.play(st.u16(0x18));
     }
 }
+inline bool tube_near(Ent e, Ent p) {
+    const auto dx = static_cast<std::int16_t>(wrap(static_cast<std::int64_t>(p.i32(8))-e.i32(8)) >> 16),
+               dy = static_cast<std::int16_t>(wrap(static_cast<std::int64_t>(p.i32(0xc))-e.i32(0xc)) >> 16);
+    return dx*dx+dy*dy<kTubeNear;
+}
+/** The player with the number @p i flies to the tube that comes next on his way, which waits for him. */
+template <class W> inline void tube_sends(Ent p, int i, std::int32_t speed, W& w) {
+    const Ent next = w.entity((w.current_slot()+w.st(kTransportTube).i32(kTubeNext+4*i)) & 0xffff);
+    const int angle = w.atan2(wrap(static_cast<std::int64_t>(next.i32(8))-p.i32(8)) >> 16, wrap(static_cast<std::int64_t>(next.i32(0xc))-p.i32(0xc)) >> 16);
+    p.i32(0x18) = w.cos256(angle)*speed;
+    p.i32(0x1c) = w.sin256(angle)*speed;
+    next.u64(kTubeComes+8*i) = p.address();
+}
+/** An end of a row of tubes, in the order of their slots: type 2 is the first, type 3 the last. Who comes along the row is at its end here,
+ * who does not begins it. */
+template <class W> inline void tube_end(Ent e, W& w) {
+    const Static st = w.st(kTransportTube);
+    for (int i = 0; i<w.player_count(); ++i) {
+        const Ent p = w.entity(i);
+        const auto timer = e.i32(kTubeTimers+4*i);
+        if (timer!=0) {
+            if (!tube_near(e, p)) timer += -1;
+            continue;
+        }
+        if (p.u64(0xf0)!=kInTube||!tube_near(e, p)) continue;
+        if (e.u64(kTubeComes+8*i)==0) {
+            st.i32(kTubeNext+4*i) = e.u8(kTubeType)==2 ? 1 : -1;
+            tube_sends(p, i, 0x2000, w);
+        } else {
+            st.i32(kTubeNext+4*i) = 0;
+            e.u64(kTubeComes+8*i) = 0;
+        }
+        timer = 1;
+    }
+}
+template <class W> inline void tube_on_way(Ent e, W& w) {
+    for (int i = 0; i<w.player_count(); ++i) {
+        if (e.u64(kTubeComes+8*i)==0) continue;
+        const Ent p = entity_at(e.u64(kTubeComes+8*i));
+        const bool inside = p.u64(0xf0)==kInTube;
+        if (inside&&!tube_near(e, p)) continue;
+        e.u64(kTubeComes+8*i) = 0;
+        if (!inside) continue;
+        for (int k = 0; k<8; k += 4) p.i32(8+k) = static_cast<std::int32_t>(e.i32(8+k));
+        tube_sends(p, i, 0x1200, w);
+    }
+}
 template <class W> inline void tube_update(Ent e, W& w) {
     const std::uint64_t state = next_state(e, 0x60);
+    if (state==kTubeEnd) tube_end(e, w);
+    else if (state==kTubeOnWay) tube_on_way(e, w);
     if (state==kTubeCorner||state==kTubeExit) tube_players(e, state==kTubeCorner, w);
 }
 template <class W> inline void tube_stage_load(W& w) {

@@ -43,6 +43,7 @@
 #include "icz_ice.hpp"
 #include "icz_intro.hpp"
 #include "icz_setup.hpp"
+#include "lbz_cylinder.hpp"
 #include "lbz_rides.hpp"
 #include "lbz_setup.hpp"
 #include "hcz_badniks.hpp"
@@ -1612,6 +1613,23 @@ void Glue::Dispatch(std::uint64_t callback)
         case s3k_lbz::kInCup: { // in a Teacup
             RawGlue raw;
             s3k_lbz::in_cup_state(s3k_raw::Ent{ e }, raw);
+            break;
+        }
+        case s3k_lbz::kAround:
+        case s3k_lbz::kAroundRolls: { // round and round a lying Cylinder
+            struct Moves : RawGlue {
+                Glue &glue;
+                explicit Moves(Glue &g) : glue(g) {}
+                void ground_move(s3k_raw::Ent)
+                {
+                    RunCore<sp::GroundPlayer>(glue.e, [&](sp::GroundPlayer &p) { sp::ground_movement(p, glue.ground, glue.trig); });
+                }
+                void roll_move(s3k_raw::Ent)
+                {
+                    RunCore<sp::RollMovePlayer>(glue.e, [&](sp::RollMovePlayer &p) { sp::roll_movement(p, glue.floorMode, glue); });
+                }
+            } moves{ *this };
+            s3k_lbz::around_state(s3k_raw::Ent{ e }, callback, moves);
             break;
         }
         case s3k_lbz::kInTube: { // in a PneumaticTube

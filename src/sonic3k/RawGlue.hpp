@@ -501,6 +501,7 @@ struct RawGlue {
     /** No class of this game swings a hammer yet. */
     bool hammer(Ent, s3k_raw::Box) { return false; }
     Ent hammer_owner() { return entity(0); }
+    Ent hammer_entity() { return entity(0); }
     void run_water(Ent e) { Water_RunEntity(e.p); }
     void movement(Ent e, s3k_raw::Box outer, s3k_raw::Box inner)
     {
@@ -513,6 +514,26 @@ struct RawGlue {
         const Ent shown{ st(c).p };
         return height ? frame_height(shown, off, frames) : frame_width(shown, off, frames);
     }
+    // The sprite in a class' static: what its frame stands for, and the frame itself, whose cut and place the class changes.
+    int static_frame_id(Cls c, int off) { return RSDK.GetFrameID(animator(Ent{ st(c).p }, off)); }
+    s3k_raw::Static static_frame(Cls c, int off, int frames)
+    {
+        static_assert(offsetof(SpriteFrame, sprY) == 2 && offsetof(SpriteFrame, height) == 6 && offsetof(SpriteFrame, pivotY) == 0xa);
+        static SpriteFrame none;
+        const Animator *a = animator(Ent{ st(c).p }, off);
+        SpriteFrame *f    = RSDK.GetFrame(static_cast<uint16>(frames), a->animationID, a->frameID);
+        return { reinterpret_cast<uint8 *>(f ? f : &none) };
+    }
+    void draw_cut(Cls c, int off, std::int32_t x, std::int32_t y) { draw_static(c, off, x, y); }
+    void parallax(int i)
+    {
+        if (TileLayer *layer = RSDK.GetTileLayer(static_cast<uint16>(i)))
+            RSDK.ProcessParallax(layer);
+    }
+    void update_ani_tiles(Ent e);
+    void play_as(int sfx, int importance) { RSDK.PlaySfx(static_cast<uint16>(sfx), false, importance); }
+    /** the touch with the hitbox @p id of the player's frame. */
+    int touch_part(Ent p, int id, Ent e, s3k_raw::Box b) { return touch_boxes(e, b, p, hitbox(p, 0x138, id)); }
     /** A sprite's own hitbox is changed. */
     void put_hitbox(Ent e, int off, int id, s3k_raw::Box b)
     {
@@ -587,6 +608,8 @@ void ICZ_Register();
 
 /** Launch Base (LBZ.cpp): S3K_LBZSetup, ExhaustPort, DoorTrigger, ReversingDoor and LBZFlamethrower. */
 void LBZ_Register();
+/** What a layer of Launch Base 2's background does with its lines. */
+void (*LBZ_SpaceLines(std::uint64_t callback))(ScanlineInfo *);
 
 /** The flight to Angel Island and Knuckles there (AIZIntro.cpp): Tornado and Emerald. */
 void AIZIntro_Register();
