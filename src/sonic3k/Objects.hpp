@@ -1226,6 +1226,9 @@ constexpr std::uint64_t kCNZActEnd = 0x113b70;
 void CNZ_ActEnd();
 constexpr std::uint64_t kCNZAct2End = 0x113c20;
 void CNZ_Act2End();
+constexpr std::uint64_t kICZActEnd = 0x228300, kICZActGoOn = 0x227f70;
+void ICZ_ActEnd();
+void ICZ_ActGoOn();
 /** One of the steps of Carnival Night's cutscenes; @p done, whether it is through. */
 bool CNZ_RunStep(uint8 *sequence, std::uint64_t step, bool &done);
 /** The sequence as Icecap begins (ICZ.cpp). */

@@ -215,7 +215,7 @@ struct RawGlue {
     Ref<std::uint8_t> act_clear_flag() { return { ActClear_Running() }; }
     Ref<std::uint8_t> pause_allowed();
     Ref<std::int32_t> intro_flag() { return { reinterpret_cast<uint8 *>(&S3K_AIZSetup->cb4) }; }
-    void title_card(const char *name) { TitleCard_Start(name, 0); }
+    void title_card(const char *name, int act = 0) { TitleCard_Start(name, static_cast<uint8>(act)); }
     void restore_input(Ent p) { Player_RestoreInputs(p.p); }
     void platform_create(Ent e) { Platform_CreateEntity(e.p); }
     void platform_update(Ent e) { Platform_UpdateEntity(e.p); }
@@ -279,6 +279,7 @@ struct RawGlue {
     }
     void hurt(Ent p) { Player_Hurt(p.p, false); }
     void projectile_hurt(Ent p, Ent e) { Player_ProjectileHurt(p.p, e.p); }
+    bool thrown_back(Ent p, Ent e) { return Player_ProjectileHurt(p.p, e.p) != 0; }
     void ring_sound();
     int shield_slot() { return kPlayerCount; }
     s3k_raw::Box player_box(int) { return { -24, -24, 24, 24 }; }
@@ -412,6 +413,8 @@ struct RawGlue {
         static uint8 kept[0x18];
         return { kept };
     }
+    Ref<std::uint16_t> post_of(int player) { return { reinterpret_cast<uint8 *>(&StarPost_PostIDs()[player]) }; }
+    Ref<std::int32_t> next_act() { return { reinterpret_cast<uint8 *>(ActClear_NextAct()) }; }
     int star_post() { return StarPost_PostIDs()[0]; }
     void palette_fade(int to, int a, int b, int part, int first, int last)
     {

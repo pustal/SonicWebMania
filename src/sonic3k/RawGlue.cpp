@@ -261,6 +261,8 @@ Ref<std::int32_t> RawGlue::scene(SceneField f)
         return { reinterpret_cast<uint8 *>(&rightBound) };
     if (f == kSceneCard)
         return { reinterpret_cast<uint8 *>(&S3K_SceneGlobals().transfer.mode) };
+    if (f == kSceneStored)
+        return { reinterpret_cast<uint8 *>(&S3K_SceneGlobals().transfer.stored) };
     if (f == kSceneOutside)
         return { reinterpret_cast<uint8 *>(&S3K_SceneGlobals().act_reset) };
     static std::int32_t fromAct[4]; // Icecap's timer and the clock, from its first act into the second
@@ -376,6 +378,10 @@ void RawGlue::run_zone_state(Ent)
         CNZ_ActEnd();
     else if (Zone->actEnd.callback == kCNZAct2End)
         CNZ_Act2End();
+    else if (Zone->actEnd.callback == kICZActEnd)
+        ICZ_ActEnd();
+    else if (Zone->actEnd.callback == kICZActGoOn)
+        ICZ_ActGoOn();
     else
         MGZ_Act2End(Zone->actEnd.callback);
 }

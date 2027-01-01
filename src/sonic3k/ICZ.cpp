@@ -2,6 +2,8 @@
 #include "RawGlue.hpp"
 #include "EntityLayout.hpp"
 
+#include "icz_badniks.hpp"
+#include "icz_boss.hpp"
 #include "icz_frost.hpp"
 #include "icz_ice.hpp"
 #include "icz_intro.hpp"
@@ -14,6 +16,7 @@ namespace {
 
 using namespace s3k_raw;
 namespace ic = s3k_icz;
+namespace bi = s3k_icedus;
 
 RawGlue w;
 
@@ -43,6 +46,9 @@ void RawGlue::layer_scanline(int i, std::uint64_t callback)
     if (TileLayer *layer = RSDK.GetTileLayer(static_cast<uint16>(i)))
         layer->scanlineCallback = callback == ic::kScanNear ? NearLines : callback == ic::kScanFar ? FarLines : PlainLines;
 }
+
+void ICZ_ActEnd() { bi::act_store(w); }
+void ICZ_ActGoOn() { bi::act_go_on(w); }
 
 bool ICZ_RunStep(uint8 *sequence, std::uint64_t step, bool &done)
 {
@@ -168,6 +174,41 @@ void ICZ_Register()
             RSDK.SetEditableVar(VAR_INT32, "blowWait", id, ic::kFrostWait);
         },
         [](ObjectRaw *object) { KeepHeader(object, ic::frost_static_load); });
+    RegisterRaw<0x158>(
+        kPenPen, "PenPen", ic::kPenStatic, [] { ic::pen_update(RawSelf(), w); }, [] { ic::pen_static_update(w); },
+        [] { w.draw(RawSelf(), ic::kPenShown); }, [](void *) { ic::pen_create(RawSelf(), w); }, [] { ic::pen_stage_load(w); },
+        [] {
+            const uint8 id = Id(kPenPen);
+            RSDK.SetEditableVar(VAR_UINT8, "startDir", id, ic::kPenWay);
+            RSDK.SetEditableVar(VAR_INT8, "waitTime", id, ic::kPenWaits);
+            RSDK.SetEditableVar(VAR_UINT8, "startDrawGroup", id, ic::kPenGroup);
+        },
+        [](ObjectRaw *object) { KeepHeader(object, ic::pen_static_load); });
+    RegisterRaw<0xf8>(
+        kUni, "Uni", ic::kUniStatic, [] { ic::uni_update(RawSelf(), w); }, nullptr, [] { w.draw(RawSelf(), ic::kUniShown); },
+        [](void *data) { ic::uni_create(RawSelf(), static_cast<int>(Data(data)), w); }, [] { ic::uni_stage_load(w); },
+        [] {
+            const uint8 id = Id(kUni);
+            RSDK.SetEditableVar(VAR_UINT8, "direction", id, offsetof(Entity, direction));
+            RSDK.SetEditableVar(VAR_INT8, "type", id, ic::kUniKind);
+            RSDK.SetEditableVar(VAR_INT8, "subtype", id, ic::kUniIce);
+            RSDK.SetEditableVar(VAR_UINT16, "uniAniID", id, ic::kUniBody);
+            RSDK.SetEditableVar(VAR_UINT16, "orbAniID", id, ic::kUniOrb);
+            RSDK.SetEditableVar(VAR_UINT8, "orbCount", id, ic::kUniCount);
+            RSDK.SetEditableVar(VAR_VECTOR2, "orbit.radius", id, ic::kUniRadius);
+            RSDK.SetEditableVar(VAR_VECTOR2, "orbit.speed", id, ic::kUniSpin);
+            RSDK.SetEditableVar(VAR_VECTOR2, "orbit.angle", id, ic::kUniAngle);
+            RSDK.SetEditableVar(VAR_VECTOR2, "throwRangeAndSpeed", id, ic::kUniNear);
+            RSDK.SetEditableVar(VAR_VECTOR2, "moveSpeed", id, ic::kUniSpeed);
+            RSDK.SetEditableVar(VAR_UINT8, "orderOrbs", id, ic::kUniOrder);
+            RSDK.SetEditableVar(VAR_BOOL, "dropOrbs", id, ic::kUniDrops);
+        },
+        [](ObjectRaw *object) { KeepHeader(object, ic::uni_static_load); }, [] { ic::uni_late_update(RawSelf(), w); });
+    RegisterRaw<0x138>(
+        kBigIcedus, "BigIcedus", bi::kIceStatic, [] { bi::ice_update(RawSelf(), w); }, nullptr, [] { bi::ice_draw(RawSelf(), w); },
+        [](void *data) { bi::ice_create(RawSelf(), static_cast<int>(Data(data)), w); }, [] { bi::ice_stage_load(w); },
+        [] { RSDK.SetEditableVar(VAR_INT32, "offset", Id(kBigIcedus), bi::kIceOffset); },
+        [](ObjectRaw *object) { KeepHeader(object, bi::ice_static_load); });
 }
 
 } // namespace s3k

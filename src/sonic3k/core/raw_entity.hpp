@@ -93,6 +93,7 @@ enum Cls : int {
     kShellStar, kHalogen, kSparkle,
     kICZSetup, kICZSetupMore, kBGSwitch, kICZ1Intro, kIceColumn, kBigIcedus, kStarPost,   // the second: the rest of the setup's static in the tests
     kBreakableIce, kIceHazard, kStalactite, kFrostBlower,
+    kPenPen, kUni,
     kClassCount
 };
 
@@ -117,6 +118,7 @@ enum SceneField : int {
     kSceneTimer = kSceneKeptEnd,   // +Icecap's timer, kept
     kSceneOutside,      // +the second act began in the first one's place
     kSceneClock,
+    kSceneStored = kSceneClock+3,
 };
 
 /** A hitbox in pixels. */
