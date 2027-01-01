@@ -262,7 +262,7 @@ struct Glue {
             default:
                 on_self([&] {
                     return WaterfallLog_RunState(self, cb) || AIZIntro_RunState(self, cb) || MGZ_RunPlatform(self, cb) || CNZ_RunPlatform(self, cb)
-                           || ICZ_RunPlatform(self, cb);
+                           || ICZ_RunPlatform(self, cb) || LBZ_RunPlatform(self, cb);
                 });
                 break;
         }

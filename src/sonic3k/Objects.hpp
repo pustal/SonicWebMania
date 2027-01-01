@@ -1205,6 +1205,7 @@ bool MGZ_RunPlatform(uint8 *platform, std::uint64_t callback);
 bool CNZ_RunPlatform(uint8 *platform, std::uint64_t callback);
 /** The states of an IceColumn and an IceBlock (ICZ.cpp). */
 bool ICZ_RunPlatform(uint8 *platform, std::uint64_t callback);
+bool LBZ_RunPlatform(uint8 *platform, std::uint64_t callback);
 /** The other places of a swing (Platform type 23), made with it. */
 void ICZ_SwingParts(uint8 *platform, int frame);
 void Player_CarryLeader(uint8 *tails);

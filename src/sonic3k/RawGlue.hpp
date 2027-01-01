@@ -512,6 +512,10 @@ struct RawGlue {
             *h = { b.left, b.top, b.right, b.bottom };
     }
     void camera_bound();
+    void camera_close();
+    int current_slot() { return SceneInfo->entitySlot; }
+    void reset_with(Ent e, Cls c, int data) { RSDK.ResetEntity(e.p, id(c), INT_TO_VOID(data)); }
+    void draw_new_facing(Ent, int frames, int animation, int frame, std::int32_t x, std::int32_t y) { draw_new(frames, animation, frame, x, y); }
     void camera_ahead();
 
     void run_zone_state(Ent data);

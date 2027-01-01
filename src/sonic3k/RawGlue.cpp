@@ -437,6 +437,12 @@ void RawGlue::camera_bound()
     Camera->maxX = Camera->defaultX;
     Camera->maxY = Camera->defaultY;
 }
+void RawGlue::camera_close()
+{
+    Camera->defaultX = Camera->maxX;
+    Camera->defaultY = Camera->maxY;
+    Camera->maxX = Camera->maxY = 0x200000;
+}
 void RawGlue::camera_ahead()
 {
     if (Camera->maxX >> 16 == 0x16)

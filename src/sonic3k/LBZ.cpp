@@ -2,7 +2,7 @@
 #include "RawGlue.hpp"
 #include "EntityLayout.hpp"
 
-#include "lbz_doors.hpp"
+#include "lbz_rides.hpp"
 #include "lbz_setup.hpp"
 
 namespace s3k {
@@ -18,6 +18,15 @@ uint8 Id(Cls c) { return static_cast<uint8>(w.id(c)); }
 std::uint64_t Data(void *data) { return static_cast<std::uint64_t>(static_cast<std::int64_t>(reinterpret_cast<std::intptr_t>(data))); }
 
 } // namespace
+
+bool LBZ_RunPlatform(uint8 *platform, std::uint64_t callback)
+{
+    const Ent e{ platform };
+    if (!w.is(e, kPneumaticTube) || !lb::is_tube_state(callback))
+        return false;
+    lb::tube_state(e, callback, w);
+    return true;
+}
 
 void LBZ_Register()
 {
@@ -66,6 +75,44 @@ void LBZ_Register()
             RSDK.SetEditableVar(VAR_UINT8, "direction", id, s3k_layout::host(0x56));
             RSDK.SetEditableVar(VAR_UINT16, "interval", id, lb::kFlameEvery);
             RSDK.SetEditableVar(VAR_UINT16, "intervalOffset", id, lb::kFlameAfter);
+        },
+        nullptr);
+    RegisterRaw<0xb8>(
+        kSlapLauncher, "SlapLauncher", 0x6, [] { lb::slap_update(RawSelf(), w); }, nullptr, [] { lb::slap_draw(RawSelf(), w); },
+        [](void *data) { lb::slap_create(RawSelf(), Data(data), w); }, [] { lb::slap_stage_load(w); },
+        [] { RSDK.SetEditableVar(VAR_UINT8, "startDir", Id(kSlapLauncher), lb::kSlapSide); }, nullptr);
+    RegisterRaw<0xd8>(
+        kTeacup, "Teacup", 0xc, [] { lb::cup_update(RawSelf(), w); }, nullptr, [] { lb::cup_draw(RawSelf(), w); },
+        [](void *data) { lb::cup_create(RawSelf(), Data(data), w); }, [] { lb::cup_stage_load(w); },
+        [] {
+            const uint8 id = Id(kTeacup);
+            RSDK.SetEditableVar(VAR_INT8, "type", id, lb::kCupType);
+            RSDK.SetEditableVar(VAR_UINT8, "startDir", id, lb::kCupSide);
+            RSDK.SetEditableVar(VAR_INT32, "startAngle", id, lb::kCupAngle);
+            RSDK.SetEditableVar(VAR_INT8, "moveCount", id, lb::kCupMoves);
+            RSDK.SetEditableVar(VAR_BOOL, "fling", id, lb::kCupFling);
+            RSDK.SetEditableVar(VAR_BOOL, "suckAtBase", id, lb::kCupSuck);
+            RSDK.SetEditableVar(VAR_BOOL, "lockPlayer", id, lb::kCupLock);
+        },
+        nullptr, [] { lb::cup_late_update(RawSelf(), w); });
+    RegisterRaw<0x140>(
+        kPneumaticTube, "PneumaticTube", 0xc, [] { lb::tube_update(RawSelf(), w); }, nullptr, [] { lb::tube_draw(RawSelf(), w); },
+        [](void *data) { lb::tube_create(RawSelf(), Data(data), w); }, [] { lb::tube_stage_load(w); },
+        [] {
+            const uint8 id = Id(kPneumaticTube);
+            RSDK.SetEditableVar(VAR_INT32, "type", id, lb::kTubeType);
+            RSDK.SetEditableVar(VAR_BOOL, "isClosed", id, lb::kTubeClosed);
+            RSDK.SetEditableVar(VAR_BOOL, "respawn", id, 0xfc);
+        },
+        nullptr, [] { lb::tube_late_update(RawSelf(), w); });
+    RegisterRaw<0x108>(
+        kZipline, "Zipline", 0xe, [] { lb::zip_update(RawSelf(), w); }, nullptr, [] { lb::zip_draw(RawSelf(), w); },
+        [](void *) { lb::zip_create(RawSelf(), w); }, [] { lb::zip_stage_load(w); },
+        [] {
+            const uint8 id = Id(kZipline);
+            RSDK.SetEditableVar(VAR_INT32, "length", id, lb::kZipLength);
+            RSDK.SetEditableVar(VAR_INT32, "offLeft", id, lb::kZipLeft);
+            RSDK.SetEditableVar(VAR_INT32, "offRight", id, lb::kZipRight);
         },
         nullptr);
 }

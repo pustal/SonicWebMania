@@ -43,7 +43,7 @@
 #include "icz_ice.hpp"
 #include "icz_intro.hpp"
 #include "icz_setup.hpp"
-#include "lbz_doors.hpp"
+#include "lbz_rides.hpp"
 #include "lbz_setup.hpp"
 #include "hcz_badniks.hpp"
 #include "hcz_bars.hpp"
@@ -1607,6 +1607,16 @@ void Glue::Dispatch(std::uint64_t callback)
                 void jump(s3k_raw::Ent p) { Player_JumpStart(p.p); }
             } moves{ *this };
             s3k_icz::sliding_state(s3k_raw::Ent{ e }, moves);
+            break;
+        }
+        case s3k_lbz::kInCup: { // in a Teacup
+            RawGlue raw;
+            s3k_lbz::in_cup_state(s3k_raw::Ent{ e }, raw);
+            break;
+        }
+        case s3k_lbz::kInTube: { // in a PneumaticTube
+            RawGlue raw;
+            s3k_lbz::in_tube_state(s3k_raw::Ent{ e }, raw);
             break;
         }
         case s3k_lbz::kBlown: s3k_lbz::blown_state(s3k_raw::Ent{ e }); break;     // from one ExhaustPort to the next
