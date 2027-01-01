@@ -227,6 +227,8 @@ struct Glue : EntityViews {
                 ICZ_ActEnd();
             else if (callback == kICZActGoOn)
                 ICZ_ActGoOn();
+            else if (callback == kICZAct2End)
+                ICZ_Act2End();
             else if (!MGZ_Act2End(callback))
                 Report(callback);
         });

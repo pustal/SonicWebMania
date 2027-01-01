@@ -382,6 +382,8 @@ void RawGlue::run_zone_state(Ent)
         ICZ_ActEnd();
     else if (Zone->actEnd.callback == kICZActGoOn)
         ICZ_ActGoOn();
+    else if (Zone->actEnd.callback == kICZAct2End)
+        ICZ_Act2End();
     else
         MGZ_Act2End(Zone->actEnd.callback);
 }

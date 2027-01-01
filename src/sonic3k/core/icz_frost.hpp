@@ -455,8 +455,8 @@ template <class W> inline void frost_state(Ent e, std::uint64_t state, W& w) {
         default: break;
     }
 }
-/** The player is thrown back in a lump of ice. */
-template <class W> inline void frost_freeze(Ent p, W& w) {
+/** The player is thrown back in a lump of ice, with the sound @p sfx. */
+template <class W> inline void frost_freeze(Ent p, int sfx, W& w) {
     const Ent ice = w.create(kBreakableIce, 0, p.i32(8), p.i32(0xc));
     ice.i16(0x1a) = -2;
     if (p.u8(0x56)==1) ice.i32(0x18) = -ice.i32(0x18);
@@ -471,7 +471,7 @@ template <class W> inline void frost_freeze(Ent p, W& w) {
     set_state(p, 0x100, 0);
     set_state(p, 0x110, 0);
     ice_update(ice, w);
-    w.play(w.st(kFrostBlower).u16(kFrostFreezes));
+    w.play(sfx);
 }
 /** whom it reaches. */
 template <class W> inline void frost_act(Ent e, W& w) {
@@ -486,7 +486,7 @@ template <class W> inline void frost_act(Ent e, W& w) {
         if (p.i32(0x1c4)!=0||p.i32(0x1cc)!=0||state==kPlayerFrozen||state==s3k_cnz::kDying||state==s3k_cnz::kHurt) return;
         if (w.check(kTouch, p, e, b)==0) return;
         if (p.i32(0xd0)<-1&&p.i32(0x20c)==0) w.hit(p, e);
-        else frost_freeze(p, w);
+        else frost_freeze(p, w.st(kFrostBlower).u16(kFrostFreezes), w);
     });
 }
 template <class W> inline void frost_update(Ent e, W& w) {

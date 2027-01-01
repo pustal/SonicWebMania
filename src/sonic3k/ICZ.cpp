@@ -4,11 +4,13 @@
 
 #include "icz_badniks.hpp"
 #include "icz_boss.hpp"
+#include "icz_freezer.hpp"
 #include "icz_frost.hpp"
 #include "icz_ice.hpp"
 #include "icz_intro.hpp"
 #include "icz_setup.hpp"
 #include "icz_swing.hpp"
+#include "icz_trampoline.hpp"
 
 namespace s3k {
 
@@ -17,6 +19,7 @@ namespace {
 using namespace s3k_raw;
 namespace ic = s3k_icz;
 namespace bi = s3k_icedus;
+namespace fm = s3k_freezer;
 
 RawGlue w;
 
@@ -49,6 +52,7 @@ void RawGlue::layer_scanline(int i, std::uint64_t callback)
 
 void ICZ_ActEnd() { bi::act_store(w); }
 void ICZ_ActGoOn() { bi::act_go_on(w); }
+void ICZ_Act2End() { fm::freezer_act_end(w); }
 
 bool ICZ_RunStep(uint8 *sequence, std::uint64_t step, bool &done)
 {
@@ -67,6 +71,14 @@ bool ICZ_RunPlatform(uint8 *platform, std::uint64_t callback)
     }
     if (w.is(e, kIceBlock) && ic::is_block_state(callback)) {
         ic::block_state(e, callback, w);
+        return true;
+    }
+    if (w.is(e, kTrampoline) && ic::is_trampoline_state(callback)) {
+        ic::trampoline_state(e, callback, w);
+        return true;
+    }
+    if (callback == fm::kFollows) {
+        fm::freezer_platform_follows(e, w);
         return true;
     }
     return s3k_icz_swing::run(e, callback, w);
@@ -209,6 +221,21 @@ void ICZ_Register()
         [](void *data) { bi::ice_create(RawSelf(), static_cast<int>(Data(data)), w); }, [] { bi::ice_stage_load(w); },
         [] { RSDK.SetEditableVar(VAR_INT32, "offset", Id(kBigIcedus), bi::kIceOffset); },
         [](ObjectRaw *object) { KeepHeader(object, bi::ice_static_load); });
+    RegisterRaw<0x130>(
+        kTrampoline, "Trampoline", ic::kTrampStatic, [] { ic::trampoline_update(RawSelf(), w); }, nullptr, [] { ic::trampoline_draw(RawSelf(), w); },
+        [](void *data) { ic::trampoline_create(RawSelf(), Data(data), w); }, [] { ic::trampoline_stage_load(w); },
+        [] {
+            const uint8 id = Id(kTrampoline);
+            RSDK.SetEditableVar(VAR_VECTOR2, "amplitude", id, ic::kTrampMost);
+            RSDK.SetEditableVar(VAR_UINT16, "linkCount", id, ic::kTrampLinks);
+            RSDK.SetEditableVar(VAR_UINT16, "linkOff", id, ic::kTrampLinkOff);
+        },
+        nullptr);
+    RegisterRaw<0xe0>(
+        kFreezerMobile, "FreezerMobile", fm::kStatic, [] { fm::freezer_update(RawSelf(), w); }, [] { fm::freezer_static_update(w); },
+        [] { fm::freezer_draw(RawSelf(), w); }, [](void *data) { fm::freezer_create(RawSelf(), Data(data), w); }, [] { fm::freezer_stage_load(w); },
+        [] { RSDK.SetEditableVar(VAR_INT8, "type", Id(kFreezerMobile), fm::kType); },
+        [](ObjectRaw *object) { KeepHeader(object, fm::freezer_static_load); });
 }
 
 } // namespace s3k

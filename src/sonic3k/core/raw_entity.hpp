@@ -93,7 +93,7 @@ enum Cls : int {
     kShellStar, kHalogen, kSparkle,
     kICZSetup, kICZSetupMore, kBGSwitch, kICZ1Intro, kIceColumn, kBigIcedus, kStarPost,   // the second: the rest of the setup's static in the tests
     kBreakableIce, kIceHazard, kStalactite, kFrostBlower,
-    kPenPen, kUni,
+    kPenPen, kUni, kTrampoline, kFreezerMobile,
     kClassCount
 };
 
@@ -119,6 +119,7 @@ enum SceneField : int {
     kSceneOutside,      // +the second act began in the first one's place
     kSceneClock,
     kSceneStored = kSceneClock+3,
+    kSceneUpsideDown,   // +a byte: the way things fall, 0 down
 };
 
 /** A hitbox in pixels. */
