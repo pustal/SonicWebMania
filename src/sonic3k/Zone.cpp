@@ -172,8 +172,8 @@ int32 StageAct()
 
 void Zone_StageLoad(void)
 {
-    Zone->active = ACTIVE_ALWAYS;
-    Zone->act    = StageAct();
+    // Not always active, as in the original: the timer stands while the title card has the engine paused.
+    Zone->act = StageAct();
     s3k_player::state_set(Zone->actEnd, 0);
     Zone->field18 = Zone->field224 = Zone->timeOver = 0;
     // The cool bonus, once an act (ActClear takes it), and no act started behind another's results.

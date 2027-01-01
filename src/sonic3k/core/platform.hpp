@@ -20,6 +20,7 @@ constexpr std::uint64_t kStateFixed = 0x1ab8b0, kStateFall = 0x1ab630, kStateLin
                         kStateType15 = 0x1aac00, kStateType16 = 0x1ab100, kStateType17 = 0x1aaae0,
                         kStateType18 = 0x1ae250, kStateType19 = 0x1ab910, kStateType20 = 0x1ae750,
                         kStateType21 = 0x1aaf50, kStateType24 = 0x1adc50, kStateType23 = 0x1ab950,
+                        kStateType23First = 0x1ac050, kStateType23Rests = 0x1ac780,
                         kStateFalling2 = 0x1ab6d0, kStateHold = 0x1ac9c0, kStateRise = 0x1aab10,
                         kStateType18End = 0x1ae6e0;
 // The collision slot's states, by collision.
@@ -327,9 +328,14 @@ inline void create(PlatformEntity& e, PlatformStatic& s, const PlatformContext& 
             e.active = 5;
             state = kStateType21;
             break;
+        case 23:   // the rest of it: three more in the next places (icz_swing.hpp)
+            swing_setup(e, s, eng);
+            state = e.has_tension!=0 ? kStateType23First : kStateType23Rests;
+            eng.swing_parts(e, frame);
+            break;
         case 24: state = kStateType24; fixed_range = true; break;
         case 25: state = 0; break;
-        default:
+        default:   // 0 and the types out of range
             fixed_range = true;
             break;
     }

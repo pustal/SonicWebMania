@@ -221,7 +221,7 @@ struct Glue {
         uint8 *e = entity_of(r);
         std::memcpy(e + s3k_layout::host(0x8), &r.x, 8);
         Hitbox box{ h.left, h.top, h.right, h.bottom };
-        return RSDK.CheckObjectCollisionTouchBox(const_cast<uint8 *>(bridge), &box, e, &Ring->hitbox) ? 1 : 0;
+        return Object_CheckTouch(const_cast<uint8 *>(bridge), &box, e, &Ring->hitbox) ? 1 : 0;
     }
     template <class F> void for_each_spike(F f)
     {

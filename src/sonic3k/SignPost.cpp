@@ -165,13 +165,13 @@ struct Glue : EntityViews {
         Hitbox box          = { h.left, h.top, h.right, h.bottom };
         static Hitbox zero = {};
         Hitbox *tail        = RSDK.GetHitbox(reinterpret_cast<Animator *>(raw_of(&p) + kPlayerAnimator), 2);
-        return RSDK.CheckObjectCollisionTouchBox(raw_of(&e), &box, raw_of(&p), tail ? tail : &zero) != 0;
+        return Object_CheckTouch(raw_of(&e), &box, raw_of(&p), tail ? tail : &zero) != 0;
     }
     bool touch_item_box(si::SignItemBox &b, si::SignPost &e, const si::Hitbox &h)
     {
         flush();
         Hitbox foot = { h.left, h.top, h.right, h.bottom };
-        return RSDK.CheckObjectCollisionTouchBox(raw_of(&b), &ItemBox->hitboxHidden, raw_of(&e), &foot) != 0;
+        return Object_CheckTouch(raw_of(&b), &ItemBox->hitboxHidden, raw_of(&e), &foot) != 0;
     }
     void score_bonus(si::SignPost &e)
     {

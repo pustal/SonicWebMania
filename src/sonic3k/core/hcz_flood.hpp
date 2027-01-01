@@ -353,21 +353,21 @@ template <class W> inline void carried(Ent p, std::uint64_t callback, W& w) {
 /** Sides 0 and 2 slide up and down, 1 and 3 left and right. */
 inline bool door_upright(Ent e) { return (e.u8(kDoorSide) & 1)==0; }
 
-/** the sizes and the boxes; the sensor reaches further to the side the door opens to. */
-inline void door_boxes(Ent e) {
+/** the sizes and the boxes, of blocks of this size; the sensor reaches further to the side the door
+ * opens to. */
+inline void door_boxes(Ent e, std::int32_t width, std::int32_t height) {
     const int side = e.u8(kDoorSide), detect = e.u8(kDoorDetect);
-    std::int32_t width = 0x200000, height = 0x200000;
     e.i32(kDoorBlockW) = width;
     e.i32(kDoorBlockH) = height;
     const auto length = static_cast<std::uint32_t>(static_cast<std::int32_t>(e.i32(kDoorLength)));
-    if (side==0||side==2) height = static_cast<std::int32_t>(length*0x200000u);
-    else if (side==1||side==3) width = static_cast<std::int32_t>(length*0x200000u);
+    const auto reach = static_cast<std::int16_t>((side==1||side==3 ? width : height) >> 14);
+    if (side==0||side==2) height = static_cast<std::int32_t>(length*static_cast<std::uint32_t>(height));
+    else if (side==1||side==3) width = static_cast<std::int32_t>(length*static_cast<std::uint32_t>(width));
     e.i32(kDoorW) = width;
     e.i32(kDoorH) = height;
     const auto right = static_cast<std::int16_t>(width >> 17), bottom = static_cast<std::int16_t>(height >> 17);
     Box b{static_cast<std::int16_t>(-right), static_cast<std::int16_t>(-bottom), right, bottom};
     box_put(e, kDoorBox, b);
-    constexpr int reach = 0x200000 >> 14;
     if (side==1||side==3) {
         if (detect==0) b.bottom = static_cast<std::int16_t>(b.bottom+reach);
         if (detect==1) b.top = static_cast<std::int16_t>(b.top-reach);
@@ -379,7 +379,8 @@ inline void door_boxes(Ent e) {
     }
     box_put(e, kDoorSensor, b);
 }
-template <class W> inline void door_create(Ent e, W& w) {
+/** @p Door Hydrocity's or the OneWayDoor of Carnival Night and later zones, four blocks long and of its sprite's size. */
+template <Cls Door = kHCZOneWayDoor, class W> inline void door_create(Ent e, W& w) {
     if (e.i32(kDoorDuration)==0) e.i32(kDoorDuration) = 6;
     e.u8(0x54) = 4;
     e.u8(0x57) = static_cast<std::uint8_t>(w.zone().u8(0x25e));
@@ -387,14 +388,21 @@ template <class W> inline void door_create(Ent e, W& w) {
     e.u8(0x5b) = 1;
     e.i32(kDoorX) = static_cast<std::int32_t>(e.i32(8));
     e.i32(kDoorY) = static_cast<std::int32_t>(e.i32(0xc));
-    if (e.i32(kDoorLength)==0) e.i32(kDoorLength) = 2;
-    door_boxes(e);
+    if (e.i32(kDoorLength)==0) e.i32(kDoorLength) = Door==kHCZOneWayDoor ? 2 : 4;
+    const int frames = w.st(Door).u16(4);
+    if (Door==kHCZOneWayDoor) {
+        door_boxes(e, 0x200000, 0x200000);
+    } else {
+        w.anim(e, kDoorSprite, frames, 0, true, 0);
+        const std::int32_t width = w.frame_width(e, kDoorSprite, frames)*0x10000;
+        door_boxes(e, width, w.frame_height(e, kDoorSprite, frames)*0x10000);
+    }
     if (e.i32(kDoorTag)>0) link_buttons(e, kDoorLinks, e.i32(kDoorTag), w);
     e.i32(0x20) = 0x800000;   // not as far as its Buttons after all
     e.i32(0x24) = 0x800000;
     e.i32(0x20) += e.i32(kDoorW);
     e.i32(0x24) += e.i32(kDoorH);
-    w.anim(e, kDoorSprite, w.st(kHCZOneWayDoor).u16(4), 0, true, 0);
+    if (Door==kHCZOneWayDoor) w.anim(e, kDoorSprite, frames, 0, true, 0);
 }
 template <class W> inline void door_draw(Ent e, W& w) {
     std::int32_t x = e.i32(8), y = e.i32(0xc), dx = 0, dy = 0;
@@ -416,7 +424,7 @@ inline void door_slide(Ent e, std::int32_t time) {
     const std::int32_t by = e.i32(upright ? kDoorH : kDoorW)/e.i32(kDoorDuration)*time, from = e.i32(upright ? kDoorY : kDoorX);
     e.i32(upright ? 0xc : 8) = side<2 ? from-by : from+by;
 }
-template <class W> inline void door_update(Ent e, W& w) {
+template <Cls Door = kHCZOneWayDoor, class W> inline void door_update(Ent e, W& w) {
     const std::int32_t x = e.i32(8), y = e.i32(0xc);
     bool open = false;
     w.each(kPlayer, false, [&](Ent p) {
@@ -430,7 +438,7 @@ template <class W> inline void door_update(Ent e, W& w) {
         e.i32(8) = static_cast<std::int32_t>(e.i32(kDoorX));
         e.i32(0xc) = static_cast<std::int32_t>(e.i32(kDoorY));
         const Box sensor = box_of(e, kDoorSensor);
-        open |= w.check(kTouch, p, e, sensor)!=0||p.i16(0xa)<e.i16(0xa)+sensor.right;
+        open |= w.check(kTouch, p, e, sensor)!=0||(Door==kHCZOneWayDoor&&p.i16(0xa)<e.i16(0xa)+sensor.right);
     });
     e.i32(8) = x;
     e.i32(0xc) = y;
@@ -457,7 +465,7 @@ template <class W> inline void door_update(Ent e, W& w) {
         e.i32(kDoorTime) = time-1;
         if (time-1>0) return;
     }
-    if (e.u8(0x5e)!=0) w.play(w.st(kHCZOneWayDoor).u16(6));
+    if (e.u8(0x5e)!=0) w.play(w.st(Door).u16(6));
 }
 template <class W> inline void door_stage_load(W& w) {
     const Static st = w.st(kHCZOneWayDoor);

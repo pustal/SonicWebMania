@@ -213,15 +213,25 @@ struct BreakGlue : TouchGlue {
     }
 };
 
-/** The two kinds of the zone's animals: Hydrocity's and Marble Garden's are in the Animals' static (HCZ.cpp, MGZ.cpp), Angel Island's here. */
+/** The two kinds of the zone's animals: Hydrocity's, Marble Garden's and Carnival Night's are in the Animals' static (HCZ.cpp, MGZ.cpp, CNZ.cpp, ICZ.cpp), Angel Island's here. */
 const std::int32_t *ZoneAnimals()
 {
     static const std::int32_t angelIsland[2] = { 0, 5 };
-    const bool own = RSDK.CheckSceneFolder("3K_HCZ1") || RSDK.CheckSceneFolder("3K_HCZ2") || RSDK.CheckSceneFolder("3K_MGZ");
+    const bool own = RSDK.CheckSceneFolder("3K_HCZ1") || RSDK.CheckSceneFolder("3K_HCZ2") || RSDK.CheckSceneFolder("3K_MGZ")
+                     || RSDK.CheckSceneFolder("3K_CNZ") || RSDK.CheckSceneFolder("3K_ICZ1") || RSDK.CheckSceneFolder("3K_ICZ2");
     return own && Animals ? reinterpret_cast<const std::int32_t *>(Animals_StaticFields() + 8) : angelIsland;
 }
 
 } // namespace
+
+bool32 Object_CheckTouch(const void *self, const Hitbox *hitbox, const void *other, const Hitbox *otherHitbox)
+{
+    s3k_object_collision::ObjectEntity a, b;
+    LoadBody(a, static_cast<const uint8 *>(self));
+    LoadBody(b, static_cast<const uint8 *>(other));
+    using Box = s3k_object_collision::Hitbox;
+    return s3k_object_collision::check_touch(&a, reinterpret_cast<const Box *>(hitbox), &b, reinterpret_cast<const Box *>(otherHitbox));
+}
 
 bool32 Player_CheckBadnikTouch(uint8 *player, void *badnik, Hitbox *hitbox)
 {

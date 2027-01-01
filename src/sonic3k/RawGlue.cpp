@@ -12,6 +12,9 @@
 #include "EntityLayout.hpp"
 #include "generic_trigger.hpp"
 #include "gusher.hpp"
+#include "cnz_act2.hpp"
+#include "cnz_setup.hpp"
+#include "icz_setup.hpp"
 #include "hcz_flood.hpp"
 #include "mgz_act2.hpp"
 #include "mgz_setup.hpp"
@@ -54,6 +57,10 @@ uint16 ZoneSprites(const char *file)
         folder = "3K_HCZ/";
     if (RSDK.CheckSceneFolder("3K_MGZ"))
         folder = "3K_MGZ/";
+    if (RSDK.CheckSceneFolder("3K_CNZ"))
+        folder = "3K_CNZ/";
+    if (RSDK.CheckSceneFolder("3K_ICZ1") || RSDK.CheckSceneFolder("3K_ICZ2"))
+        folder = "3K_ICZ/";
     return RSDK.LoadSpriteAnimation((std::string(folder) + file).c_str(), SCOPE_STAGE);
 }
 
@@ -80,6 +87,7 @@ uint8 *RawGlue::ZoneFields::at(int off)
         case 0x242: return reinterpret_cast<uint8 *>(&Zone->fgLayer);
         case 0x244: return reinterpret_cast<uint8 *>(&Zone->highLayer);
         case 0x246: return reinterpret_cast<uint8 *>(&Zone->moveLayer);
+        case 0x250: return reinterpret_cast<uint8 *>(&Zone->highLayers);
         case 0x254: return reinterpret_cast<uint8 *>(&Zone->moveLayers);
         default: return Unknown("the Zone's static", off);
     }
@@ -111,9 +119,11 @@ Static RawGlue::st(Cls c)
         explosions.u16(0x10) = Explosion ? Explosion->sfxDestroy : static_cast<uint16>(-1);
         return explosions;
     }
-    if (c == kItemBox) { // to read: the sprites
+    if (c == kItemBox) { // to read: the sprites and the box
         static std::int32_t fields[0x1c / 4];
         const Static boxes{ reinterpret_cast<uint8 *>(fields) };
+        if (ItemBox)
+            std::memcpy(boxes.at(4), &ItemBox->hitboxItemBox, sizeof(Hitbox));
         boxes.u16(0x18) = ItemBox ? ItemBox->aniFrames : static_cast<uint16>(-1);
         return boxes;
     }
@@ -123,21 +133,22 @@ Static RawGlue::st(Cls c)
         springs.u16(6) = Spring ? Spring->sfxSpring : static_cast<uint16>(-1);
         return springs;
     }
-    if (c == kPlatformClass) { // to read: a chain's sound
-        static std::int32_t fields[0x38 / 4];
+    if (c == kPlatformClass) { // to read: the class, the sprites and the sounds
+        static std::int32_t fields[0x40 / 4];
         const Static platforms{ reinterpret_cast<uint8 *>(fields) };
+        platforms.u16(0)    = Platform ? Platform->classID : 0;
+        platforms.u16(4)    = Platform_Frames();
         platforms.u16(0x34) = Platform_PulleySfx();
+        platforms.u16(0x38) = Platform_SlideSfx();
+        platforms.u16(0x3c) = Platform_BreakSfx();
         return platforms;
     }
-    if (c == kWater) { // to read: the level, the sprites and the splash's sound
-        static std::int32_t fields[0xa4 / 4];
-        const Static water{ reinterpret_cast<uint8 *>(fields) };
-        if (Water) {
-            water.i32(4)    = Water->body.level;
-            water.u16(0x8c) = Water->body.ani_frames;
-            water.u16(0xa2) = Water->body.sfx_splash;
-        }
-        return water;
+    if (c == kWater) {
+        using Body = s3k_water::WaterStatic;
+        static_assert(offsetof(Body, level) == 4 && offsetof(Body, target_level) == 0xc && offsetof(Body, level_speed) == 0x10
+                      && offsetof(Body, ani_frames) == 0x8c && offsetof(Body, sfx_splash) == 0xa2 && offsetof(Body, channel_r) == 0xbc);
+        static Body none;
+        return { reinterpret_cast<uint8 *>(Water ? &Water->body : &none) };
     }
     return { reinterpret_cast<uint8 *>(RawStatics[c]) };
 }
@@ -166,6 +177,7 @@ uint16 RawGlue::id(Cls c)
         case kItemBox: return of(ItemBox);
         case kPlatformClass: return of(Platform);
         case kCamera: return of(Camera);
+        case kStarPost: return of(StarPost);
         case kSpikes: return of(Spikes);
         case kSpring: return of(Spring);
         case kFXTileModifier: return of(FXTileModifier);
@@ -191,12 +203,20 @@ Ref<std::int32_t> RawGlue::layer(int i, int off)
     TileLayer *layer = RSDK.GetTileLayer(static_cast<uint16>(i));
     if (!layer)
         return { Unknown("a missing tile layer", off) };
+    if (off == 0xc)
+        return { reinterpret_cast<uint8 *>(&layer->position.x) };
+    if (off == 0x10)
+        return { reinterpret_cast<uint8 *>(&layer->position.y) };
     if (off == 0x14)
         return { reinterpret_cast<uint8 *>(&layer->parallaxFactor) };
     if (off == 0x18)
         return { reinterpret_cast<uint8 *>(&layer->scrollSpeed) };
     if (off == 0x1c)
         return { reinterpret_cast<uint8 *>(&layer->scrollPos) };
+    if (off == 0x20)
+        return { reinterpret_cast<uint8 *>(&layer->deformationOffset) };
+    if (off >= 0x28 && off < 0x1028)
+        return { reinterpret_cast<uint8 *>(&layer->deformationData[(off - 0x28) / 4]) };
     if (off >= 0x2040 && (off - 0x2040) % 0x14 == 0)
         return { reinterpret_cast<uint8 *>(&layer->scrollInfo[(off - 0x2040) / 0x14].scrollPos) };
     return { Unknown("a tile layer", off) };
@@ -241,6 +261,13 @@ Ref<std::int32_t> RawGlue::scene(SceneField f)
         return { reinterpret_cast<uint8 *>(&rightBound) };
     if (f == kSceneCard)
         return { reinterpret_cast<uint8 *>(&S3K_SceneGlobals().transfer.mode) };
+    if (f == kSceneOutside)
+        return { reinterpret_cast<uint8 *>(&S3K_SceneGlobals().act_reset) };
+    static std::int32_t fromAct[4]; // Icecap's timer and the clock, from its first act into the second
+    if (f == kSceneTimer)
+        return { reinterpret_cast<uint8 *>(&fromAct[3]) };
+    if (f >= kSceneClock && f < kSceneClock + 3)
+        return { reinterpret_cast<uint8 *>(&fromAct[f - kSceneClock]) };
     if (f == kSceneMusicKept)
         return { reinterpret_cast<uint8 *>(Music_SuppressAuto()) };
     if (f >= kSceneKept && f < kSceneKeptEnd)
@@ -294,7 +321,7 @@ int RawGlue::touch_default(Ent p, Ent e, Box b)
     if (p.i32(0x304) != 0)
         return 0;
     Hitbox box{ b.left, b.top, b.right, b.bottom }, centre = {};
-    return RSDK.CheckObjectCollisionTouchBox(e.p, &box, p.p, &centre);
+    return Object_CheckTouch(e.p, &box, p.p, &centre);
 }
 void RawGlue::grow(Ent e, int off, std::uint64_t address)
 {
@@ -345,6 +372,10 @@ void RawGlue::run_zone_state(Ent)
         HCZ_Act2End();
     else if (Zone->actEnd.callback == kMGZActEnd)
         MGZ_ActEnd();
+    else if (Zone->actEnd.callback == kCNZActEnd)
+        CNZ_ActEnd();
+    else if (Zone->actEnd.callback == kCNZAct2End)
+        CNZ_Act2End();
     else
         MGZ_Act2End(Zone->actEnd.callback);
 }
@@ -382,6 +413,38 @@ void RawGlue::camera_free()
     Camera->defaultY = Camera->maxY;
     Camera->maxX     = (Camera->maxX & 0xffff) | 0x160000;
 }
+void RawGlue::camera_bound()
+{
+    Camera->maxX = Camera->defaultX;
+    Camera->maxY = Camera->defaultY;
+}
+void RawGlue::camera_ahead()
+{
+    if (Camera->maxX >> 16 == 0x16)
+        return;
+    camera_free();
+    Camera->maxY = (Camera->maxY & 0xffff) | 0x1c0000;
+}
+void RawGlue::run_wrap(std::uint64_t callback)
+{
+    if (callback == s3k_icz::kRoundUp || callback == s3k_icz::kRoundDown)
+        s3k_icz::round_done(callback == s3k_icz::kRoundUp, *this);
+}
+void RawGlue::pass_post(int at, Ent p)
+{
+    s3k_starpost::StarPostStatic &posts = StarPost_Static();
+    const Ent post                      = entity(at);
+    const int id                        = p.u16(0x196) & 3;
+    posts.post_ids[id]                  = static_cast<std::uint16_t>(at);
+    posts.pos_x[id]                     = post.i32(8);
+    posts.pos_y[id]                     = post.i32(0xc);
+    posts.dirs[id]                      = post.u8(0x56);
+    posts.stored_minutes                = SceneInfo->minutes;
+    posts.stored_seconds                = SceneInfo->seconds;
+    posts.stored_ms                     = SceneInfo->milliseconds;
+    for (int i = 0; i < 3; ++i) posts.stats[i] = p.i32(0x390 + 4 * i);
+    for (int i = 0; i < 6; ++i) posts.stats[3 + i] = p.u8(0x39c + i);
+}
 void RawGlue::ani_tiles(int animation, int frame, int tile)
 {
     if (!FXAniTiles)
@@ -396,6 +459,36 @@ Ref<std::uint8_t> RawGlue::pause_allowed()
     return { &pause };
 }
 
+void RawGlue::move_on(Ent p, std::int32_t vx, std::int32_t vy)
+{
+    // Who is held has no tile mode of his own, but the original's move collides all the same.
+    const std::int32_t mode = p.i32(0x48);
+    p.i32(0x48)             = 1;
+    Player_MoveBy(p.p, vx, vy);
+    p.i32(0x48) = mode;
+}
+void RawGlue::palette_blend(int bank, int index, std::uint32_t a, std::uint32_t b, int part)
+{
+    color from = a, to = b;
+    RSDK.BlendColors(static_cast<uint8>(bank), &from, &to, part, index, 1);
+}
+s3k_raw::Box RawGlue::inner_box(Ent p)
+{
+    const Hitbox *over;
+    std::memcpy(&over, p.p + 0x1a0, sizeof(over));
+    return over ? Box{ over->left, over->top, over->right, over->bottom } : hitbox(p, 0x138);
+}
+void RawGlue::history_from(Ent p)
+{
+    s3k_player_input::SidekickStatic &sidekick = Player->sidekick;
+    sidekick.target_x = p.i32(8);
+    sidekick.target_y = p.i32(0xc);
+    for (auto &place : sidekick.pos) {
+        place[0] = p.i32(8);
+        place[1] = p.i32(0xc);
+    }
+}
+
 void RawGlue::run_trigger(std::uint64_t callback, Ent e)
 {
     namespace gt = s3k_generic_trigger;
@@ -408,6 +501,21 @@ void RawGlue::run_trigger(std::uint64_t callback, Ent e)
         case s3k_screw::kTriggerBoss: HCZ_SpawnBoss(); break;
         case s3k_mgz::kTriggerFall: s3k_mgz::trigger_fall(*this); break;
         case s3k_mgz::kTriggerMusic: s3k_mgz::trigger_music(*this); break;
+        case s3k_cnz::kTriggerIntro: s3k_cnz::trigger_intro(*this); break;
+        case s3k_cnz::kTriggerMiniboss: s3k_cnz::trigger_miniboss(*this); break;
+        case s3k_cnz::kTriggerBackwards: s3k_cnz::trigger_backwards(*this); break;
+        case s3k_cnz::kTriggerBoss: s3k_cnz::trigger_boss(*this); break;
+        case s3k_cnz::kTriggerWater: s3k_cnz::trigger_water(*this); break;
+        case s3k_cnz::kTriggerCapsule: s3k_cnz::trigger_capsule(*this); break;
+        case s3k_cnz::kTriggerMarkersOn: s3k_cnz::trigger_markers_on(*this); break;
+        case s3k_cnz::kTriggerMarkersOff: s3k_cnz::trigger_markers_off(*this); break;
+        case s3k_icz::kTriggerWrap:
+        case s3k_icz::kTriggerNoWrap:
+        case s3k_icz::kTriggerSlide:
+        case s3k_icz::kTriggerNoSlide:
+        case s3k_icz::kTriggerMusic:
+        case s3k_icz::kTriggerNextAct:
+        case s3k_icz::kTriggerOut: s3k_icz::trigger(callback, *this); break;
         case gt::kNextLevel:
             gt::next_level(e, *this);
             // The players fall for the fade's 103 frames, longer than the bounds are deep below Angel Island: on the way to

@@ -220,8 +220,8 @@ struct Glue {
         uint8 *poolEntity = Where(waters, pool);
         store(pool, poolEntity);
         return OnEntity(waters, other, [&](uint8 *e) {
-            return RSDK.CheckObjectCollisionTouchBox(poolEntity, reinterpret_cast<Hitbox *>(poolEntity + 0xcc), e,
-                                                     reinterpret_cast<Hitbox *>(w.hitbox_player))
+            return Object_CheckTouch(poolEntity, reinterpret_cast<Hitbox *>(poolEntity + 0xcc), e,
+                                     reinterpret_cast<Hitbox *>(w.hitbox_player))
                        ? 1
                        : 0;
         });
@@ -288,8 +288,8 @@ struct Glue {
         uint8 *poolEntity = Where(waters, pool);
         store(pool, poolEntity);
         return OnEntity(players, p, [&](uint8 *e) {
-            return RSDK.CheckObjectCollisionTouchBox(poolEntity, reinterpret_cast<Hitbox *>(poolEntity + 0xcc), e,
-                                                     reinterpret_cast<Hitbox *>(w.hitbox_player))
+            return Object_CheckTouch(poolEntity, reinterpret_cast<Hitbox *>(poolEntity + 0xcc), e,
+                                     reinterpret_cast<Hitbox *>(w.hitbox_player))
                        ? 1
                        : 0;
         });

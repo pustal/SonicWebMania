@@ -86,6 +86,13 @@ enum Cls : int {
     kHarisenbo, kTogemane, kSpring,
     kFXTileModifier, kDrillMobile, kTilePlatform, kYoyoPulley,
     kCircleBumper, kBalloon, kBoostRing, kTriangleBump,
+    kCannon, kWireCylinder, kStripedPole, kJumpInflator, kBarrel, kCNZSetup,
+    kOneWayDoor, kTwistedTubes, kTransportTube, kTrapDoor,
+    kBowlingSpin,
+    kLightManage, kLightbulb, kGravitonMobile, kCNZ2Outro,
+    kShellStar, kHalogen, kSparkle,
+    kICZSetup, kICZSetupMore, kBGSwitch, kICZ1Intro, kIceColumn, kBigIcedus, kStarPost,   // the second: the rest of the setup's static in the tests
+    kBreakableIce, kIceHazard, kStalactite, kFrostBlower,
     kClassCount
 };
 
@@ -107,6 +114,9 @@ enum SceneField : int {
     kSceneTileMode,     // +the players' tile mode, 1 (down) normally
     kSceneKept,
     kSceneKeptEnd = kSceneKept+8,
+    kSceneTimer = kSceneKeptEnd,   // +Icecap's timer, kept
+    kSceneOutside,      // +the second act began in the first one's place
+    kSceneClock,
 };
 
 /** A hitbox in pixels. */

@@ -138,7 +138,7 @@ struct Glue {
     {
         Hitbox box{ h.left, h.top, h.right, h.bottom }, own;
         std::memcpy(&own, &a.hitbox, sizeof(own));
-        return on_self([&] { return RSDK.CheckObjectCollisionTouchBox(const_cast<uint8 *>(bridge), &box, self, &own) ? 1 : 0; });
+        return on_self([&] { return Object_CheckTouch(const_cast<uint8 *>(bridge), &box, self, &own) ? 1 : 0; });
     }
     void layer_scroll(std::uint16_t, int, std::int32_t) {}
     bool on_screen(const an::AnimalEntity &)

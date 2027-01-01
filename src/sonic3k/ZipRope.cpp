@@ -116,7 +116,7 @@ struct Glue {
         uint8 *pe = entity_of(p);
         store(p, pe);
         Hitbox h{ b.left, b.top, b.right, b.bottom }, other{ q.left, q.top, q.right, q.bottom };
-        return RSDK.CheckObjectCollisionTouchBox(self, &h, pe, &other) ? 1 : 0;
+        return Object_CheckTouch(self, &h, pe, &other) ? 1 : 0;
     }
     template <class F> void for_each_player(F f)
     {

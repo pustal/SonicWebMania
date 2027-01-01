@@ -12,6 +12,7 @@ add_library(swm_sonic3k STATIC
     Badnik.cpp
     BoundsMarker.cpp
     Button.cpp
+    CNZ.cpp
     Camera.cpp
     CollapsingPlatform.cpp
     ContinueScreen.cpp
@@ -26,6 +27,7 @@ add_library(swm_sonic3k STATIC
     GameOver.cpp
     HCZ.cpp
     HUD.cpp
+    ICZ.cpp
     InvincibleStars.cpp
     ItemBox.cpp
     MGZ.cpp

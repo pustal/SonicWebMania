@@ -131,7 +131,7 @@ template <class T> struct Glue {
     {
         int result = 0;
         Hitbox own{ b.left, b.top, b.right, b.bottom }, other{ q.left, q.top, q.right, q.bottom };
-        on_player(p, [&] { result = RSDK.CheckObjectCollisionTouchBox(self, &own, player, &other) ? 1 : 0; });
+        on_player(p, [&] { result = Object_CheckTouch(self, &own, player, &other) ? 1 : 0; });
         return result;
     }
     int touch(ap::PathPlayer &p, T &, ap::Box b)

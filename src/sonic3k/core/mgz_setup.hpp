@@ -103,6 +103,7 @@ template <class W> inline void komas(bool up, W& w) {
 template <class W> inline void wrap_callback(int off, W& w) {
     const std::uint64_t callback = next_state(w.st(kScreenWrap), off);
     if (callback==kKomasUp||callback==kKomasDown) komas(callback==kKomasUp, w);
+    else if (callback!=0) w.run_wrap(callback);
 }
 
 /** The player, his camera and the screen, and what flies after him. */

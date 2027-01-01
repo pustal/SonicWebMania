@@ -79,6 +79,10 @@ int32 Player_Characters();
 void Player_SaveStats();
 void Player_RunState(uint8 *player);
 void Player_UpdateEntity(uint8 *player);
+/** One of @p player's input states run now. */
+void Player_RunInput(uint8 *player, std::uint64_t input);
+/** the animation of @p player on the ground, by his speed. */
+void Player_GroundAnimation(uint8 *player);
 /** a sidekick off screen for 240 frames comes back flying. */
 void Player_SidekickOffscreen(uint8 *player);
 int16 Player_HitboxBottom(uint8 *player);
@@ -92,6 +96,7 @@ void Player_JumpStart(uint8 *player);
 void Player_StartFlying(uint8 *player); // Tails takes off
 void Player_MakeAnew(uint8 *player);
 void Player_RunGravity(uint8 *player);
+bool32 Object_CheckTouch(const void *self, const Hitbox *hitbox, const void *other, const Hitbox *otherHitbox);
 bool32 Player_CheckCollisionTouch(uint8 *player, void *entity, Hitbox *hitbox);
 bool32 Player_CheckBadnikTouch(uint8 *player, void *badnik, Hitbox *hitbox);
 bool32 Player_CheckBadnikBreak(uint8 *player, void *badnik, int32 destroy);
@@ -714,6 +719,11 @@ void Platform_UpdateEntity(uint8 *platform);
 /** The static's place (+8 + 8 * player) of a player who stands on something that moves: x (0) or y (1). */
 int32 *Platform_Stood(int player, int axis);
 uint16 Platform_PulleySfx();
+uint16 Platform_Frames();
+uint16 Platform_SlideSfx();
+uint16 Platform_BreakSfx();
+/** a player stands on it; @p before are the players who did the frame before. */
+void Platform_PlayerStands(uint8 *platform, uint8 *player, int slot, int before);
 void Platform_CreateEntity(uint8 *platform);
 
 // ---------------------------------------------------------------------------------------------------
@@ -1189,6 +1199,13 @@ bool AIZEnd_RunDebris(uint8 *debris, std::uint64_t callback);
 bool ScreenWrap_Get(int32 &way, int32 &buffer);
 /** The same for the states of a SpikeColumn, in the Platform's state slot (MGZ.cpp). */
 bool MGZ_RunPlatform(uint8 *platform, std::uint64_t callback);
+/** The states and the collision of a Barrel and a JumpInflator (CNZ.cpp). */
+bool CNZ_RunPlatform(uint8 *platform, std::uint64_t callback);
+/** The states of an IceColumn and an IceBlock (ICZ.cpp). */
+bool ICZ_RunPlatform(uint8 *platform, std::uint64_t callback);
+/** The other places of a swing (Platform type 23), made with it. */
+void ICZ_SwingParts(uint8 *platform, int frame);
+void Player_CarryLeader(uint8 *tails);
 /** The same for a Gusher's bricks and spray (HCZ.cpp). */
 bool HCZ_RunDebris(uint8 *debris, std::uint64_t callback);
 /** A Water's state, if it is one of the BigShaker's or of the way into Act 2; it may reset @p water. */
@@ -1204,6 +1221,15 @@ void HCZ_Act2End();
 constexpr std::uint64_t kMGZActEnd = 0x172120;
 void MGZ_ActEnd();
 bool MGZ_Act2End(std::uint64_t callback);
+/** Carnival Night Act 1's end. */
+constexpr std::uint64_t kCNZActEnd = 0x113b70;
+void CNZ_ActEnd();
+constexpr std::uint64_t kCNZAct2End = 0x113c20;
+void CNZ_Act2End();
+/** One of the steps of Carnival Night's cutscenes; @p done, whether it is through. */
+bool CNZ_RunStep(uint8 *sequence, std::uint64_t step, bool &done);
+/** The sequence as Icecap begins (ICZ.cpp). */
+bool ICZ_RunStep(uint8 *sequence, std::uint64_t step, bool &done);
 void HCZ_SpawnBoss();
 void Debris_Move(uint8 *debris);
 void Debris_Drift(uint8 *debris);

@@ -37,6 +37,12 @@
 #include "SceneGlobals.hpp"
 #include "player_update.hpp"
 #include "big_shaker.hpp"
+#include "cnz_carriers.hpp"
+#include "cnz_setup.hpp"
+#include "cnz_tubes.hpp"
+#include "icz_ice.hpp"
+#include "icz_intro.hpp"
+#include "icz_setup.hpp"
 #include "hcz_badniks.hpp"
 #include "hcz_bars.hpp"
 #include "hcz_flood.hpp"
@@ -294,7 +300,7 @@ s3k_player_super::SuperContext SuperScene()
     c.music_258    = *Music_RestartTrack();
     c.second_bank  = Water != nullptr;
     for (int bank = 0; bank < 2; ++bank) c.palettes.sonic[bank] = c.palettes.sonic_hyper[bank] = kSuperSonicColours[bank];
-    if (RSDK.CheckSceneFolder("3K_HCZ1") || RSDK.CheckSceneFolder("3K_HCZ2"))
+    if (RSDK.CheckSceneFolder("3K_HCZ1") || RSDK.CheckSceneFolder("3K_HCZ2") || RSDK.CheckSceneFolder("3K_CNZ"))
         c.palettes.sonic[1] = c.palettes.sonic_hyper[1] = kSuperSonicColours[2];
     for (int i = 0; i < 3; ++i) c.palettes.sonic_index[i] = static_cast<std::uint8_t>(2 + i);
     return c;
@@ -670,6 +676,29 @@ struct Glue {
         shift_move_layer();
         return onEntity(p, [&] { return RSDK.ObjectTileCollision(e, layers, self->collisionMode, self->collisionPlane, xo, yo, false) != 0; });
     }
+    /** The engine's movement, which takes the ground of a layer that has moved for the higher one even where it lies lower (it
+     * compares heights within the layers): where the others' ground is higher he stands on that, as with Origins' own movement. */
+    void MoveOverLayers(Hitbox *outer, Hitbox *inner)
+    {
+        const TileLayer *layer = RSDK.GetTileLayer(Zone->moveLayer);
+        const uint8 others     = self->collisionLayers & ~static_cast<uint8>(Zone->moveLayers);
+        if (!layer || layer->position.y <= 0 || !self->onGround || others == self->collisionLayers || self->collisionMode != CMODE_FLOOR) {
+            RSDK.ProcessObjectMovement(e, outer, inner);
+            return;
+        }
+        static uint8 before[sizeof(EntityPlayer)], fixed[sizeof(EntityPlayer)];
+        const uint8 layers = self->collisionLayers;
+        std::memcpy(before, e, sizeof(before));
+        self->collisionLayers = others;
+        RSDK.ProcessObjectMovement(e, outer, inner);
+        self->collisionLayers = layers;
+        std::memcpy(fixed, e, sizeof(fixed));
+        std::memcpy(e, before, sizeof(before));
+        RSDK.ProcessObjectMovement(e, outer, inner);
+        const EntityPlayer *on = reinterpret_cast<const EntityPlayer *>(fixed);
+        if (on->onGround && self->onGround && on->position.y < self->position.y)
+            std::memcpy(e, fixed, sizeof(fixed));
+    }
     template <class P> void move(P &p, std::int32_t dx, std::int32_t dy)
     {
         onEntity(p, [&] {
@@ -706,8 +735,8 @@ struct Glue {
     {
         static_assert(sizeof(s3k_player_update::Hitbox) == sizeof(Hitbox), "the hitboxes must match the engine's");
         onEntity(p, [&] {
-            RSDK.ProcessObjectMovement(e, reinterpret_cast<Hitbox *>(const_cast<s3k_player_update::Hitbox *>(outer)),
-                                       reinterpret_cast<Hitbox *>(const_cast<s3k_player_update::Hitbox *>(inner)));
+            MoveOverLayers(reinterpret_cast<Hitbox *>(const_cast<s3k_player_update::Hitbox *>(outer)),
+                           reinterpret_cast<Hitbox *>(const_cast<s3k_player_update::Hitbox *>(inner)));
             return 0;
         });
     }
@@ -1565,6 +1594,59 @@ void Glue::Dispatch(std::uint64_t callback)
             s3k_slides::sliding(s3k_raw::Ent{ e }, moves);
             break;
         }
+        case s3k_icz::kSliding: { // on Icecap's slides
+            struct Moves {
+                Glue &glue;
+                void ground_move(s3k_raw::Ent)
+                {
+                    RunCore<sp::GroundPlayer>(glue.e, [&](sp::GroundPlayer &p) { sp::ground_movement(p, glue.ground, glue.trig); });
+                }
+                void jump(s3k_raw::Ent p) { Player_JumpStart(p.p); }
+            } moves{ *this };
+            s3k_icz::sliding_state(s3k_raw::Ent{ e }, moves);
+            break;
+        }
+        case s3k_icz::kPlayerFrozen: s3k_icz::frozen_state(s3k_raw::Ent{ e }); break; // in the ice of a FrostBlower
+        case s3k_icz::kPlayerFalls:
+        case s3k_icz::kPlayerThrown:
+        case s3k_icz::kBoardAir:
+        case s3k_icz::kBoardGround:
+        case s3k_icz::kSidewind:
+        case s3k_icz::kBeamed:
+        case s3k_icz::kBeamedUp: { // how the players come into Icecap
+            RawGlue raw;
+            s3k_icz::intro_player_state(s3k_raw::Ent{ e }, callback, raw);
+            break;
+        }
+        case s3k_cnz::kOffCylinder: { // in the air as ever, in the tile mode the WireCylinder left him
+            const std::int32_t mode = self->tileCollisions;
+            Dispatch(sp::kStateAir);
+            self->tileCollisions = mode;
+            break;
+        }
+        case s3k_cnz::kOnCylinder: {
+            RawGlue raw;
+            s3k_cnz::on_cylinder_state(s3k_raw::Ent{ e }, raw);
+            break;
+        }
+        case s3k_cnz::kInTube: { // in Carnival Night's tubes
+            RawGlue raw;
+            s3k_cnz::in_tube_state(s3k_raw::Ent{ e }, raw);
+            break;
+        }
+        case s3k_cnz::kLanded:
+        case s3k_cnz::kTailsLanded:
+        case s3k_cnz::kTailsLeaves: { // how the players come into Carnival Night
+            RawGlue raw;
+            const s3k_raw::Ent p{ e };
+            if (callback == s3k_cnz::kLanded)
+                s3k_cnz::landed_state(p, raw);
+            else if (callback == s3k_cnz::kTailsLanded)
+                s3k_cnz::tails_landed_state(p, raw);
+            else
+                s3k_cnz::tails_leaves_state(p, raw);
+            break;
+        }
         case sp::kStateStatic: break; // only its debug name
         default: ReportMissingState(callback); break;
     }
@@ -1875,6 +1957,17 @@ void Player_UpdateEntity(uint8 *player)
     SceneInfo->entity = entity;
 }
 
+void Player_RunInput(uint8 *player, std::uint64_t input)
+{
+    Glue glue(reinterpret_cast<EntityPlayer *>(player));
+    glue.Dispatch(input);
+}
+void Player_GroundAnimation(uint8 *player)
+{
+    Glue glue(reinterpret_cast<EntityPlayer *>(player));
+    RunCore<sp::GroundPlayer>(glue.e, [&](sp::GroundPlayer &p) { glue.ground_animation(p); });
+}
+
 void Player_SidekickOffscreen(uint8 *player)
 {
     Glue glue(reinterpret_cast<EntityPlayer *>(player));
@@ -1896,7 +1989,7 @@ bool32 Player_CheckCollisionTouch(uint8 *player, void *entity, Hitbox *hitbox)
     if (!box)
         box = RSDK.GetHitbox(reinterpret_cast<Animator *>(player + kAnimator), 0);
     static Hitbox zero = {};
-    return RSDK.CheckObjectCollisionTouchBox(entity, hitbox, player, box ? box : &zero);
+    return Object_CheckTouch(entity, hitbox, player, box ? box : &zero);
 }
 
 bool32 Player_CheckCollisionPlatform(uint8 *player, void *entity, Hitbox *hitbox)
@@ -2088,6 +2181,12 @@ void Player_DisableInputs(uint8 *player, bool park)
     store(p, player);
 }
 
+void Player_CarryLeader(uint8 *tails)
+{
+    Glue glue(reinterpret_cast<EntityPlayer *>(tails));
+    RunCarry(glue);
+}
+
 void Player_MoveBy(uint8 *player, std::int32_t vx, std::int32_t vy)
 {
     EntityPlayer *self = reinterpret_cast<EntityPlayer *>(player);
@@ -2237,6 +2336,8 @@ void RegisterObjects()
     AIZIntro_Register();
     HCZ_Register();
     MGZ_Register();
+    CNZ_Register();
+    ICZ_Register();
     Cylinder_Register();
     ThreePath_Register();
     S3K_AIZSetup_Register();

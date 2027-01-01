@@ -15,6 +15,7 @@ namespace {
 namespace pl = s3k_platform;
 
 pl::PlatformStatic platformStatic;
+uint16 slideSfx = 0xffff, breakSfx = 0xffff;
 
 Animator *AnimatorOf(uint8 *e) { return reinterpret_cast<Animator *>(e + 0xd0 + 8 - offsetof(Animator, frameID)); }
 
@@ -165,6 +166,13 @@ struct Glue {
     bool screen_wrap() { return false; } // a ScreenWrap in Competition
     void draw_hook(std::uint64_t) {}
     bool same_section(PlayerRef &, pl::PlatformEntity &) { return true; } // only Competition divides the players
+    void swing_parts(pl::PlatformEntity &, int frame)
+    {
+        on_self([&] {
+            ICZ_SwingParts(self, frame);
+            return 0;
+        });
+    }
     bool launch_base_1() { return RSDK.CheckSceneFolder("3K_LBZ1"); }
     bool sfx_playing(std::uint16_t sfx) { return RSDK.IsSfxPlaying(sfx); }
     void stop_sfx(std::uint16_t sfx) { RSDK.StopSfx(sfx); }
@@ -252,7 +260,10 @@ struct Glue {
             case pl::kStateType17: pl::state_wait_stood(e); break;
             case pl::kStateRise: pl::state_rise(e, *this); break;
             default:
-                on_self([&] { return WaterfallLog_RunState(self, cb) || AIZIntro_RunState(self, cb) || MGZ_RunPlatform(self, cb); });
+                on_self([&] {
+                    return WaterfallLog_RunState(self, cb) || AIZIntro_RunState(self, cb) || MGZ_RunPlatform(self, cb) || CNZ_RunPlatform(self, cb)
+                           || ICZ_RunPlatform(self, cb);
+                });
                 break;
         }
     }
@@ -312,8 +323,11 @@ void Platform_StageLoad(void)
     RSDK.GetSfx("Stage/Extend.wav");
     RSDK.GetSfx("Stage/Retract.wav");
     s.sfx_pulley = RSDK.GetSfx("Stage/Pulley.wav");
-    RSDK.GetSfx("Stage/Impact4.wav");
+    slideSfx = RSDK.GetSfx("Stage/Impact4.wav");
     RSDK.GetSfx("Stage/Impact5.wav");
+    breakSfx = RSDK.GetSfx(RSDK.CheckSceneFolder("3K_ICZ1") || RSDK.CheckSceneFolder("3K_ICZ2") || RSDK.CheckSceneFolder("BR5_3K_ICZ2")
+                               ? "3K_ICZ/Freeze.wav"
+                               : "Stage/Whack.wav");
 }
 
 void Platform_Serialize(void)
@@ -341,7 +355,22 @@ void Platform_StaticLoad(void *)
 
 void Platform_UpdateEntity(uint8 *platform) { RunUpdate(platform); }
 void Platform_CreateEntity(uint8 *platform) { RunCreate(platform); }
+void Platform_PlayerStands(uint8 *platform, uint8 *player, int slot, int before)
+{
+    pl::PlatformEntity self;
+    Load(self, platform);
+    const pl::PlatformContext c = Context();
+    Glue glue{ platform, &self, &Static(), &c, {} };
+    PlayerRef p{ player, {} };
+    s3k_layout::load(p.f, p.raw);
+    pl::handle_stood(self, p, static_cast<std::uint32_t>(slot & 3), static_cast<std::uint8_t>(before), *glue.s, glue);
+    s3k_layout::store(p.f, p.raw);
+    Store(self, platform);
+}
 int32 *Platform_Stood(int player, int axis) { return axis == 0 ? &Static().stood_x[player & 3] : &Static().stood_y[player & 3]; }
+uint16 Platform_Frames() { return Static().frames; }
+uint16 Platform_SlideSfx() { return slideSfx; }
+uint16 Platform_BreakSfx() { return breakSfx; }
 uint16 Platform_PulleySfx() { return static_cast<uint16>(Static().sfx_pulley); }
 
 void Platform_Register()

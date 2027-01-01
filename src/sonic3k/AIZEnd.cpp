@@ -7,6 +7,7 @@
 #include "aiz_intro.hpp"
 #include "boss_bridges.hpp"
 #include "capsule.hpp"
+#include "cnz_act2.hpp"
 #include "egg_mobile.hpp"
 #include "flame_mobile.hpp"
 #include "generic_trigger.hpp"
@@ -86,6 +87,8 @@ void Knuckles_Update()
     const Ent e = RawSelf();
     if (e.u8(ai::kKnuxType) == 0)
         ai::knux_update(e, w);
+    else if (e.u8(ae::kType) == 3 || e.u8(ae::kType) == 4)
+        s3k_cnz::knux_update(e, w);
     else
         ae::update(e, w);
 }
@@ -94,6 +97,8 @@ void Knuckles_Create(void *)
     const Ent e = RawSelf();
     if (e.u8(ai::kKnuxType) == 0 && w.in_game())
         ai::knux_create(e, w);
+    else if (e.u8(ae::kType) == 3 || e.u8(ae::kType) == 4)
+        s3k_cnz::knux_create(e, w);
     else
         ae::create(e, w);
 }
@@ -167,7 +172,14 @@ void AIZEnd_Register()
         [](ObjectRaw *object) { KeepHeader(object, ae::static_load); });
     RegisterRaw<0x2e8>(
         kCutsceneSeq, "CutsceneSeq", 0x4, nullptr, nullptr, nullptr, [](void *) { ae::sequence_create(RawSelf(), w); }, nullptr, nullptr,
-        nullptr, [] { ae::sequence_late_update(RawSelf(), w, [](std::uint64_t step, Ent seq, Ent) { return HCZ_RunStep(seq.p, step); }); });
+        nullptr, [] {
+            ae::sequence_late_update(RawSelf(), w, [](std::uint64_t step, Ent seq, Ent) {
+                bool done = false;
+                if (ICZ_RunStep(seq.p, step, done))
+                    return done;
+                return CNZ_RunStep(seq.p, step, done) ? done : HCZ_RunStep(seq.p, step);
+            });
+        });
 }
 
 } // namespace s3k

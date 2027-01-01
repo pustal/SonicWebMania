@@ -219,6 +219,8 @@ struct RawGlue {
     void restore_input(Ent p) { Player_RestoreInputs(p.p); }
     void platform_create(Ent e) { Platform_CreateEntity(e.p); }
     void platform_update(Ent e) { Platform_UpdateEntity(e.p); }
+    void platform_again(Ent e) { Platform_CreateEntity(e.p); }
+    void platform_stood(Ent e, Ent p, int slot, int before) { Platform_PlayerStands(e.p, p.p, slot, before); }
     void break_wall(Ent wall, int side) { BreakableWall_Break(wall.p, side); }
 
     // Hydrocity (HCZ.cpp).
@@ -243,6 +245,13 @@ struct RawGlue {
         return b;
     }
     void anim_static(Cls c, int off, int frames, int animation, bool force, int frame) { anim(Ent{ st(c).p }, off, frames, animation, force, frame); }
+    void process_static(Cls c, int off) { process(Ent{ st(c).p }, off); }
+    int frames_count(int frames, int animation)
+    {
+        Animator own = {};
+        RSDK.SetSpriteAnimation(static_cast<uint16>(frames), static_cast<uint16>(animation), &own, true, 0);
+        return own.frameCount;
+    }
     /** On the screen itself, without a range. */
     bool on_screen_now(Ent e) { return RSDK.CheckOnScreen(e.p, nullptr); }
     int frame_side(Ent e, int off, int frame, bool height);
@@ -251,7 +260,7 @@ struct RawGlue {
     int touch_boxes(Ent e, s3k_raw::Box b, Ent p, s3k_raw::Box pb)
     {
         Hitbox own{ b.left, b.top, b.right, b.bottom }, his{ pb.left, pb.top, pb.right, pb.bottom };
-        return RSDK.CheckObjectCollisionTouchBox(e.p, &own, p.p, &his);
+        return Object_CheckTouch(e.p, &own, p.p, &his);
     }
     int atan2(std::int32_t x, std::int32_t y) { return RSDK.ATan2(x, y); }
     void hit(Ent p, Ent e) { Player_CheckHit(p.p, e.i32(8)); }
@@ -276,6 +285,7 @@ struct RawGlue {
     s3k_raw::Box own_box(Ent p);
     s3k_raw::Box water_centre();
     void draw_static(Cls c, int off, std::int32_t x, std::int32_t y) { draw_at(Ent{ st(c).p }, off, x, y); }
+    void draw_turned(Ent, Cls c, int off, std::int32_t x, std::int32_t y) { draw_static(c, off, x, y); }
 
     // Hydrocity's bars, launchers and boss, and the way into its Act 2.
     void draw_frame(Ent e, int off, int frames, int animation, int frame, std::int32_t x, std::int32_t y)
@@ -290,6 +300,11 @@ struct RawGlue {
     {
         Vector2 at{ x, y }, range{ e.i32(0x20), e.i32(0x24) };
         return RSDK.CheckPosOnScreen(&at, &range);
+    }
+    bool place_on_screen_now(Ent e)
+    {
+        Vector2 at{ e.i32(8), e.i32(0xc) };
+        return RSDK.CheckPosOnScreen(&at, nullptr);
     }
     bool first_act() { return Zone->act == 0; }
     int frame_width(Ent e, int off, int frames)
@@ -391,6 +406,12 @@ struct RawGlue {
     {
         return { reinterpret_cast<uint8 *>(&RSDK.GetTileLayer(static_cast<uint16>(i))->scrollInfo[line].scrollSpeed) };
     }
+    /** What Knuckles keeps beside his static: his jumps and the bounds (cnz_act2.hpp). */
+    Static knux_kept()
+    {
+        static uint8 kept[0x18];
+        return { kept };
+    }
     int star_post() { return StarPost_PostIDs()[0]; }
     void palette_fade(int to, int a, int b, int part, int first, int last)
     {
@@ -400,6 +421,23 @@ struct RawGlue {
     void restore_marker(Ent marker, bool smooth) { BoundsMarker_Restore(marker.p, smooth); }
     void new_player(Ent p) { Player_MakeAnew(p.p); }
     void fly(Ent p) { Player_StartFlying(p.p); }
+
+    // Carnival Night (CNZ.cpp).
+    s3k_raw::Box inner_box(Ent p);
+    int tile_angle(int tile, int plane, int mode) { return static_cast<uint8>(RSDK.GetTileAngle(static_cast<uint16>(tile), static_cast<uint8>(plane), static_cast<uint8>(mode))); }
+    int tile_flags(int tile, int plane) { return RSDK.GetTileFlags(static_cast<uint16>(tile), static_cast<uint8>(plane)); }
+    /** move for a player on something that moves: he has no tile mode of his own. */
+    void move_on(Ent p, std::int32_t vx, std::int32_t vy);
+    void palette_blend(int bank, int index, std::uint32_t a, std::uint32_t b, int part);
+    void water_palette(int bank) { Water_UsePalette(static_cast<uint8>(bank)); }
+    void super_colours(bool) {} // Player.cpp looks at the zone's folder
+    void history_from(Ent p);
+    void carry(Ent tails, Ent) { Player_CarryLeader(tails.p); }
+    void run_state(Ent p) { Player_RunState(p.p); }
+    void copy_tiles(int to, int x, int y, int from, int from_x, int from_y, int width, int height)
+    {
+        RSDK.CopyTileLayer(static_cast<uint16>(to), x, y, static_cast<uint16>(from), from_x, from_y, width, height);
+    }
     Ref<std::int32_t> no_victory() { return { reinterpret_cast<uint8 *>(ActClear_NoVictory()) }; }
     void draw_tiles(Ent e, int tiles, int width, int height, int place)
     {
@@ -419,6 +457,57 @@ struct RawGlue {
         const SpriteFrame *f = RSDK.GetFrame(static_cast<uint16>(frames), static_cast<uint16>(animation), frame);
         return f ? s3k_raw::Shape{ f->width, f->height, f->pivotX, f->pivotY } : s3k_raw::Shape{};
     }
+
+    // Icecap (ICZ.cpp).
+    void layer_group_on(int i, int screen, int group)
+    {
+        if (TileLayer *layer = RSDK.GetTileLayer(static_cast<uint16>(i)))
+            layer->drawGroup[screen] = static_cast<uint8>(group);
+    }
+    void layer_scanline(int i, std::uint64_t callback);
+    int screen_middle(int i) { return ScreenInfo[i].center.y; }
+    int screen_size(int i, int axis) { return axis == 0 ? ScreenInfo[i].size.x : ScreenInfo[i].size.y; }
+    void tiles_static(Cls c, int off, int tile) { RSDK.DrawDynamicAniTiles(animator(Ent{ st(c).p }, off), static_cast<uint16>(tile)); }
+    void music_track(int track, const char *path, int loop) { Music_SetTrack(track, path, static_cast<uint32>(loop)); }
+    void ground_animation(Ent p) { Player_GroundAnimation(p.p); }
+    /** What a zone does as the ScreenWrap moves the players round. */
+    void run_input(Ent p, std::uint64_t input) { Player_RunInput(p.p, input); }
+    /** The act's time, at the original's offsets: 0x44 centiseconds, 0x45 seconds, 0x46 minutes. */
+    struct Clock {
+        Ref<std::uint8_t> u8(int off) const { return { off == 0x46 ? &SceneInfo->minutes : off == 0x45 ? &SceneInfo->seconds : &SceneInfo->milliseconds }; }
+    };
+    Clock clock() { return {}; }
+    void run_wrap(std::uint64_t callback);
+    /** The StarPost in the slot @p at has been passed by @p p. */
+    void pass_post(int at, Ent p);
+    void sidekick_back(Ent p)
+    {
+        Player->offscreenTimer = 240;
+        Player_SidekickOffscreen(p.p);
+    }
+    void camera_update(Ent camera) { Camera_LateUpdateEntity(camera.p); }
+    void play_last(int sfx) { RSDK.PlaySfx(static_cast<uint16>(sfx), false, 0xfe); }
+    /** No class of this game swings a hammer yet. */
+    bool hammer(Ent, s3k_raw::Box) { return false; }
+    void movement(Ent e, s3k_raw::Box outer, s3k_raw::Box inner)
+    {
+        Hitbox o{ outer.left, outer.top, outer.right, outer.bottom }, i{ inner.left, inner.top, inner.right, inner.bottom };
+        RSDK.ProcessObjectMovement(e.p, &o, &i);
+    }
+    s3k_raw::Box static_hitbox(Cls c, int off, int id) { return hitbox(Ent{ st(c).p }, off, id); }
+    int static_frame_side(Cls c, int off, int frames, bool height)
+    {
+        const Ent shown{ st(c).p };
+        return height ? frame_height(shown, off, frames) : frame_width(shown, off, frames);
+    }
+    /** A sprite's own hitbox is changed. */
+    void put_hitbox(Ent e, int off, int id, s3k_raw::Box b)
+    {
+        if (Hitbox *h = RSDK.GetHitbox(animator(e, off), static_cast<uint8>(id)))
+            *h = { b.left, b.top, b.right, b.bottom };
+    }
+    void camera_bound();
+    void camera_ahead();
 
     void run_zone_state(Ent data);
     void run_trigger(std::uint64_t callback, Ent e);
@@ -470,6 +559,14 @@ void HCZ_Register();
 /** Marble Garden (MGZ.cpp): S3K_MGZSetup, ScreenWrap, SpikeFlail, SpikeColumn, DashWheel, SinkingSand,
  * PlatformControl, PlatformNode, Soundboard, Relief, Gakin, Harisenbo, Togemane, TilePlatform, DrillMobile and YoyoPulley. */
 void MGZ_Register();
+
+/** Carnival Night (CNZ.cpp): S3K_CNZSetup, CircleBumper, Balloon, BoostRing, TriangleBump, Cannon, WireCylinder, StripedPole,
+ * JumpInflator, Barrel, OneWayDoor, TwistedTubes, TransportTube, TrapDoor, BowlingSpin, LightManage, Lightbulb, GravitonMobile,
+ * S3K_CNZ2Outro, ShellStar, Halogen and Sparkle. */
+void CNZ_Register();
+
+/** Icecap (ICZ.cpp): S3K_ICZSetup, BGSwitch and S3K_ICZ1Intro. */
+void ICZ_Register();
 
 /** The flight to Angel Island and Knuckles there (AIZIntro.cpp): Tornado and Emerald. */
 void AIZIntro_Register();

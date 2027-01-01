@@ -10,6 +10,7 @@ using namespace s3k_raw;
 constexpr std::uint64_t kInit = 0x2d6cc0, kWaitForPlayer = 0x2d6cf0, kWalk = 0x2d6e20, kAnim = 0x2d6c90, kJump = 0x181bd0;
 constexpr std::uint64_t kStepArrive = 0x2d6af0, kStepLaugh = 0x2d6820, kStepLeap = 0x2d69b0, kStepDrop = 0x2d6880, kStepFall = 0x2d6a30;
 constexpr std::uint64_t kBridgeInit = 0x1787c0, kBridgeWait = 0x1787f0, kBridgeWalk = 0x1788e0, kLeaves = 0x178730;   // type 2
+constexpr std::uint64_t kLaughs = 0x23c7e0;   // types 3 and 4
 constexpr std::uint64_t kStepCome = 0x1786a0, kStepStop = 0x178490, kStepBridgeLeap = 0x178620, kStepBreak = 0x1784f0;
 constexpr std::uint64_t kPlayerGround = 0x1ea160, kPlayerAir = 0x1e63a0, kPlayerNoInput = 0x1e4590;
 constexpr std::uint64_t kBossRun = 0x272c20, kBossKnucklesRun = 0x2732d0;   // FlameMobile's: the players run off
@@ -269,7 +270,7 @@ template <class W> inline void laugh_and_leave(Ent e, W& w) {
     w.reset(e);
 }
 
-/** for types 1 and 2: up, down on the button, and a smaller leap back. */
+/** for types 1, 2 and 4 (whose switch is an entity of its own): up, down on the button, and a smaller leap back. */
 template <class W> inline void jump(Ent e, W& w) {
     const Static st = w.st(kKnuckles);
     w.process(e, kSprite);
@@ -283,13 +284,14 @@ template <class W> inline void jump(Ent e, W& w) {
     e.i32(0x1c) = static_cast<std::int32_t>(0-e.u32(0x1c));
     entity_at(e.u64(kSequence)).u8(kFlag) = 1;
     if (e.i32(0x18)<0) {
-        set_state(e, 0x60, e.u8(kType)==2 ? kLeaves : 0);
+        set_state(e, 0x60, e.u8(kType)==2 ? kLeaves : e.u8(kType)==4 ? kLaughs : 0);
         w.anim(e, kSprite, st.u16(6), 0, true, 0);
         e.i32(0x18) = 0;
         e.i32(0x1c) = 0;
         return;
     }
     if (e.u8(kType)==2) e.i16(kButtonY+2) += 8;
+    else if (e.u8(kType)==4) entity_at(e.u64(0xa0)).i16(0xe) += 8;
     else e.i32(kButton+8) = 1;
     w.play(st.u16(8));
 }
@@ -318,7 +320,7 @@ template <class W> inline void update(Ent e, W& w) {
 
 template <class W> inline void draw(Ent e, W& w) {
     if (e.i32(0x10)==0) w.draw(e, kSprite);
-    w.draw_at(e, kButton, e.i32(kButtonX), e.i32(kButtonY));
+    if (e.u8(kType)<=2) w.draw_at(e, kButton, e.i32(kButtonX), e.i32(kButtonY));
 }
 
 }  // namespace s3k_aiz_ending
