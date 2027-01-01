@@ -82,6 +82,7 @@ struct RetroPack {
 struct RetroGameInfo {
     const char *id;    ///< Short id used in file names and URLs, e.g. "sonic1".
     const char *title; ///< Name shown to people.
+    bool v5 = false;   ///< An RSDKv5U game (Sonic 3 & Knuckles): its Sonic Origins pack only, with the port's own game logic.
 };
 
 /** The games this port knows how to set up. */
@@ -153,8 +154,8 @@ public:
     /** `<mount>/SonicWebMania/retro`: where packs are kept on a USB drive. */
     static std::string UsbPackFolder(const std::string &mountPoint);
 
-    /** Reads the start of @p path and classifies it (see PackState). */
-    static PackState Inspect(const std::string &path, char *version);
+    /** Reads the start of @p path and classifies it (see PackState): a legacy pack, or an RSDKv5 one for an RSDKv5 game (@p v5). */
+    static PackState Inspect(const std::string &path, char *version, bool v5 = false);
 
     /**
      * Every folder packs are kept in: the TV's, then each USB drive's
@@ -201,7 +202,7 @@ public:
 
 private:
     /** Fills @p pack from the first folder in @p folders that has @p fileName. */
-    static void FindPack(const std::vector<std::pair<std::string, bool>> &folders, const std::string &fileName, RetroPack *pack);
+    static void FindPack(const std::vector<std::pair<std::string, bool>> &folders, const std::string &fileName, RetroPack *pack, bool v5 = false);
 
     const Storage &storage_;
 };

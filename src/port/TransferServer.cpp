@@ -1043,7 +1043,8 @@ void TransferServer::RegisterRetroRoutes()
         first = true;
         for (const RetroGame &game : retro_.Scan()) {
             json << (first ? "" : ",") << "{\"id\":\"" << game.info.id << "\",\"title\":\"" << JsonEscape(game.info.title)
-                 << "\",\"playable\":" << (game.Playable() ? "true" : "false")
+                 << "\",\"v5\":" << (game.info.v5 ? "true" : "false")
+                 << ",\"playable\":" << (game.Playable() ? "true" : "false")
                  << ",\"sound\":" << (game.HasSound() ? "true" : "false") << ",\"mode\":\""
                  << JsonEscape(game.ModeDescription()) << "\",\"origins\":"
                  << PackJson(game.origins, game.origins.state != PackState::Missing && IsPackInUse(game.origins.path),
@@ -1088,7 +1089,7 @@ void TransferServer::RegisterRetroRoutes()
                [this](const httplib::Request &req, httplib::Response &res, const httplib::ContentReader &reader) {
         const RetroGameInfo *game = RetroLibrary::FindGame(req.path_params.at("game"));
         RetroEdition edition      = RetroEdition::Origins;
-        if (!game || !ParseEdition(req.path_params.at("edition"), &edition))
+        if (!game || !ParseEdition(req.path_params.at("edition"), &edition) || (game->v5 && edition != RetroEdition::Origins))
             return Fail(res, 404, "Unknown game or edition.");
 
         std::uint64_t expected = 0;
@@ -1165,7 +1166,7 @@ void TransferServer::RegisterRetroRoutes()
         }
 
         char version    = 0;
-        PackState state = RetroLibrary::Inspect(partPath, &version);
+        PackState state = RetroLibrary::Inspect(partPath, &version, game->v5);
         std::string readyPath = partPath; // The file to install.
         if (state == PackState::Unsupported) {
             // Sonic CD's 2011 format: rewrite it as a pack the engine opens.
@@ -1191,11 +1192,13 @@ void TransferServer::RegisterRetroRoutes()
                 return Fail(res, 415, "Could not convert this Sonic CD pack: " + error + ".");
             }
             readyPath = convertedPath;
-            state     = RetroLibrary::Inspect(readyPath, &version);
+            state     = RetroLibrary::Inspect(readyPath, &version, game->v5);
         }
         if (state != PackState::Ready) {
             std::filesystem::remove(readyPath, ec);
             PublishEvent("That file is not a " + label + " pack.");
+            if (game->v5)
+                return Fail(res, 415, "That file is not an RSDKv5 data pack (Sonic3ku.rsdk from Sonic Origins).");
             return Fail(res, 415, "That file is not an RSDKv3/v4 data pack (a Sonic Mania Data.rsdk belongs above).");
         }
 

@@ -212,7 +212,7 @@
  * @typedef {{ state: 'missing'|'ready'|'unsupported'|'invalid', location?: 'tv'|'usb', path?: string, size?: number,
  *             version?: string, standalone?: boolean, inUse?: boolean, pending: ''|'tv'|'usb' }} RetroPack
  * @typedef {{ files: number, bytes: number, busy: boolean }} CleanupState
- * @typedef {{ id: string, title: string, playable: boolean, sound: boolean, mode: string,
+ * @typedef {{ id: string, title: string, v5: boolean, playable: boolean, sound: boolean, mode: string,
  *             origins: RetroPack, classic: RetroPack }} RetroGame
  * @typedef {{ mount: string, name: string, fileSystem: string, freeBytes: number, totalBytes: number,
  *             writable: boolean, hasFolder: boolean, folder: string }} UsbDrive
@@ -243,6 +243,7 @@ const USB_MARGIN_BYTES = 8 * 1024 * 1024;
 const RETRO_HINTS = {
   sonic1: { origins: 'Sonic1u.rsdk from Sonic Origins', classic: 'Data.rsdk of the 2013 release (Android: Data.rsdk.xmf in the APK)' },
   sonic2: { origins: 'Sonic2u.rsdk from Sonic Origins', classic: 'Data.rsdk of the 2013 release (Android: Data.rsdk.xmf in the APK)' },
+  sonic3: { origins: 'Sonic3ku.rsdk from Sonic Origins (its sound: STH3_sfx and Music03_S3K under Sonic Origins audio)', classic: '' },
   soniccd: { origins: 'SonicCDu.rsdk from Sonic Origins',
     classic: 'Mobile release: Data.rsdk.xmf in the APK (plays on its own). Steam: Data.rsdk (sound only). Converted on the TV' },
 };
@@ -591,7 +592,8 @@ async function refreshRetro() {
     const mode = document.createElement('p');
     mode.className = game.playable ? (game.sound ? 'ok' : '') : 'dim';
     mode.textContent = game.mode;
-    block.append(title, mode, packRow(game, 'origins'), packRow(game, 'classic'));
+    block.append(title, mode, packRow(game, 'origins'));
+    if (!game.v5) block.append(packRow(game, 'classic')); // Sonic 3 & Knuckles: its Sonic Origins pack only.
     list.append(block);
   }
   renderFanGames(state.fan);
@@ -1260,9 +1262,10 @@ const ORIGINS_SECTIONS = {
     folder: 'image/x64/raw/sound',
     accept: '.acb,.awb',
     converted: 'Sonic Origins audio',
-    sizes: 'The files are about 380 MB and the converted packs about 340 MB',
+    sizes: 'The files are about 520 MB and the converted packs about 480 MB',
     /** @param {string} name @returns {string} */
-    game: (name) => ({ HITE: 'all three games', STH1: 'Sonic 1 (and three of Sonic 2\'s jingles)', STH2: 'Sonic 2', SCD: 'Sonic CD' })[name.split('_')[0]] || '',
+    game: (name) => ({ HITE: 'all four games', STH1: 'Sonic 1 (and three of Sonic 2\'s jingles)', STH2: 'Sonic 2', SCD: 'Sonic CD',
+      STH3: 'Sonic 3 & Knuckles', Music03: 'Sonic 3 & Knuckles' })[name.split('_')[0]] || '',
   },
   videos: {
     prefix: 'videos',
@@ -1353,6 +1356,7 @@ async function refreshOrigins(kind) {
   const packs = originsElement(kind, 'packs');
   packs.replaceChildren();
   for (const pack of state.packs) {
+    if (kind === 'videos' && pack.game === 'sonic3') continue; // Sonic Origins has none for it.
     const row = document.createElement('div');
     row.className = 'pack';
     const info = document.createElement('div');

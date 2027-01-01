@@ -51,3 +51,8 @@ if(SWM_TARGET_WEBOS)
         INSTALL_RPATH "\$ORIGIN/../lib"
     )
 endif()
+
+# Sonic 3 & Knuckles in the Games page.
+if(SWM_HAS_SONIC3)
+    include(Sonic3GamePatch)
+endif()

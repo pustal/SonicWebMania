@@ -1,0 +1,150 @@
+diff --git a/RSDKv5/RSDK/Plus/Plus.hpp b/RSDKv5/RSDK/Plus/Plus.hpp
+--- a/RSDKv5/RSDK/Plus/Plus.hpp
++++ b/RSDKv5/RSDK/Plus/Plus.hpp
+@@ -303,12 +303,14 @@
+  *   - Sonic 1: STH1_sfx.acb, STH1_music.acb, STH1_music.awb;
+  *   - Sonic 2: STH2_sfx.acb, STH2_music.acb, STH2_music.awb (and Sonic 1's
+  *     music files, for three jingles it shares);
+- *   - Sonic CD: SCD_sfx.acb, SCD_music.acb, SCD_music.awb.
++ *   - Sonic CD: SCD_sfx.acb, SCD_music.acb, SCD_music.awb;
++ *   - Sonic 3 & Knuckles: STH3_sfx.acb, Music03_S3K.acb, Music03_S3K.awb.
+  * The packs are written next to that "origins" folder; the files can be
+  * deleted afterwards.
+  */
+ const char *const kOriginsAudioFileNames[] = { "HITE_sfx.acb",   "STH1_sfx.acb",   "STH1_music.acb", "STH1_music.awb", "STH2_sfx.acb",
+-                                               "STH2_music.acb", "STH2_music.awb", "SCD_sfx.acb",    "SCD_music.acb",  "SCD_music.awb" };
++                                               "STH2_music.acb", "STH2_music.awb", "SCD_sfx.acb",    "SCD_music.acb",  "SCD_music.awb",
++                                               "STH3_sfx.acb",   "Music03_S3K.acb", "Music03_S3K.awb" };
+ 
+ /** How the Sonic Origins audio conversion is going. */
+ struct OriginsAudioStatus {
+diff --git a/RSDKv5/RSDK/Plus/PlusOrigins.cpp b/RSDKv5/RSDK/Plus/PlusOrigins.cpp
+--- a/RSDKv5/RSDK/Plus/PlusOrigins.cpp
++++ b/RSDKv5/RSDK/Plus/PlusOrigins.cpp
+@@ -41,6 +41,12 @@
+ #include <mutex>
+ #include <chrono>
+ #include <thread>
++// Sonic 3 & Knuckles' table, generated the same way by the port (cmake/Sonic3GamePatch.cmake)
++// from the player's own copy of the file; without it the game's audio is not converted.
++#if __has_include("PlusOriginsTableSonic3.hpp")
++#include "PlusOriginsTableSonic3.hpp"
++#define PLUS_ORIGINS_SONIC3 1
++#endif
+ 
+ namespace RSDK
+ {
+@@ -64,6 +70,8 @@
+     { "STH2_sfx", false, 1290919142773486504ull },    { "STH2_music", true, 7014663803770805356ull },
+     { "SCD_sfx", false, 13112347560991493607ull },    { "SCD_music", true, 15760211266427465005ull },
+     { "HITE_sfx", false, 1441441318033510872ull },
++    // Sonic 3 & Knuckles: Sonic Origins' own key (vgmstream's hca_keys.h), times each file's AFS2 subkey.
++    { "STH3_sfx", false, 1991062320220623ull },       { "Music03_S3K", true, 1991062320220623ull },
+ };
+ 
+ /** A game's table and the files its cues are looked for in, in order: its own two, then shared ones. */
+@@ -81,6 +89,9 @@
+         // Sonic 2 reuses Sonic 1's 1-up, drowning and emerald jingles.
+         { "sonic2", kOriginsSonic2, sizeof(kOriginsSonic2) / sizeof(kOriginsSonic2[0]), { "STH2_sfx", "STH2_music", "HITE_sfx", "STH1_music" } },
+         { "soniccd", kOriginsSonicCd, sizeof(kOriginsSonicCd) / sizeof(kOriginsSonicCd[0]), { "SCD_sfx", "SCD_music", "HITE_sfx" } },
++#ifdef PLUS_ORIGINS_SONIC3
++        { "sonic3", kOriginsSonic3, sizeof(kOriginsSonic3) / sizeof(kOriginsSonic3[0]), { "STH3_sfx", "Music03_S3K", "HITE_sfx" } },
++#endif
+     };
+     return games;
+ }
+diff --git a/RSDKv5/RSDK/Plus/PlusPacks.cpp b/RSDKv5/RSDK/Plus/PlusPacks.cpp
+--- a/RSDKv5/RSDK/Plus/PlusPacks.cpp
++++ b/RSDKv5/RSDK/Plus/PlusPacks.cpp
+@@ -28,7 +28,7 @@
+     PACK_MISSING,   ///< No file.
+     PACK_READY,     ///< An RSDKv3/v4 pack the legacy cores open.
+     PACK_OLDFORMAT, ///< Sonic CD's 2011 format (converted when found).
+-    PACK_INVALID,   ///< Not a legacy pack (Sonic Mania's RSDKv5) or damaged.
++    PACK_INVALID,   ///< Not a pack of the game's format (legacy, or RSDKv5 for an RSDKv5 game) or damaged.
+ };
+ 
+ /** One pack of a retro game. */
+@@ -41,8 +41,9 @@
+ 
+ /** A game the Plus menu offers. */
+ struct GameInfo {
+-    const char *id;    ///< "mania", "sonic1", "sonic2", "soniccd".
++    const char *id;    ///< "mania", "sonic1", "sonic2", "sonic3", "soniccd".
+     const char *title; ///< Shown in the menu.
++    bool v5 = false;   ///< An RSDKv5U game with its own game logic (Sonic 3 & Knuckles), not a legacy core's.
+ };
+ 
+ /** Sonic Mania's id in Plus.ini and the menu. */
+@@ -52,6 +53,9 @@
+ const GameInfo kRetroGames[] = {
+     { "sonic1", "Sonic the Hedgehog" },
+     { "sonic2", "Sonic the Hedgehog 2" },
++    // Sonic Origins' Sonic3ku.rsdk, an RSDKv5U pack: played with the port's own Sonic 3 & Knuckles
++    // game logic, linked next to Sonic Mania's (the launcher picks it by CurrentGameId()).
++    { "sonic3", "Sonic 3 & Knuckles", true },
+     { "soniccd", "Sonic CD" },
+ };
+ 
+@@ -76,6 +80,10 @@
+     std::string Description() const
+     {
+         const bool hasOrigins = origins.state == PACK_READY;
++        if (info.v5)
++            return !hasOrigins ? "Not installed"
++                   : HasOriginsAudio() ? "Sonic Origins, with its own sound (game logic in progress)"
++                                       : "Sonic Origins, without its sound until converted (game logic in progress)";
+         if (hasOrigins && HasOriginsAudio())
+             return HasSoundPack() ? "Sonic Origins, with its own sound (the earlier release fills gaps)" : "Sonic Origins, with its own sound";
+         if (hasOrigins && HasSoundPack())
+@@ -436,8 +444,8 @@
+ // Finding the packs
+ // ---------------------
+ 
+-/** Classifies the pack at @p relative (inside the user folder). */
+-Pack InspectPack(const std::string &relative)
++/** Classifies the pack at @p relative (inside the user folder): a legacy pack, or for an RSDKv5 game (@p v5) an RSDKv5 one. */
++Pack InspectPack(const std::string &relative, bool v5 = false)
+ {
+     Pack pack;
+     pack.path              = relative;
+@@ -457,6 +465,12 @@
+         pack.state = LooksLikeOldV3Pack(full) ? PACK_OLDFORMAT : PACK_INVALID;
+         return pack;
+     }
++    if (v5) {
++        pack.state      = header[4] == 'v' && header[5] == '5' ? PACK_READY : PACK_INVALID;
++        pack.version    = '5';
++        pack.standalone = pack.state == PACK_READY;
++        return pack;
++    }
+     if (header[4] != 'v' || (header[5] != '3' && header[5] != '4' && header[5] != 'B')) {
+         pack.state = PACK_INVALID; // 'v5' is Sonic Mania's format.
+         return pack;
+@@ -508,11 +522,11 @@
+ }
+ 
+ /** A game's pack: from the user folder's "retro" folder, else from the first added folder that has it. */
+-Pack FindPack(const char *gameId, bool origins)
++Pack FindPack(const char *gameId, bool origins, bool v5 = false)
+ {
+-    Pack pack = InspectPack(PackPath(gameId, origins));
++    Pack pack = InspectPack(PackPath(gameId, origins), v5);
+     for (size_t f = 0; pack.state == PACK_MISSING && f < extraPackFolders.size(); ++f)
+-        pack = InspectPack(extraPackFolders[f] + PackFileName(gameId, origins));
++        pack = InspectPack(extraPackFolders[f] + PackFileName(gameId, origins), v5);
+     if (pack.state == PACK_MISSING)
+         pack.path = PackPath(gameId, origins); // Where the menu says it goes.
+     return pack;
+@@ -529,8 +543,9 @@
+     for (const GameInfo &info : kRetroGames) {
+         RetroGame game;
+         game.info    = info;
+-        game.origins = FindPack(info.id, true);
+-        game.classic = FindPack(info.id, false);
++        game.origins = FindPack(info.id, true, info.v5);
++        if (!info.v5) // An RSDKv5 game has only its Sonic Origins pack.
++            game.classic = FindPack(info.id, false);
+         if (game.classic.state == PACK_OLDFORMAT)
+             game.classic = ConvertInPlace(game.classic.path);
+         game.originsAudio = FindOriginsAudioPack(info.id);

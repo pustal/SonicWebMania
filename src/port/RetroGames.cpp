@@ -32,6 +32,9 @@ const std::vector<RetroGameInfo> &RetroCatalogue()
     static const std::vector<RetroGameInfo> catalogue = {
         { "sonic1", "Sonic the Hedgehog" },
         { "sonic2", "Sonic the Hedgehog 2" },
+#if SWM_HAS_SONIC3
+        { "sonic3", "Sonic 3 & Knuckles", true }, // Sonic Origins' Sonic3ku.rsdk (RSDKv5U), with cmake/Sonic3.cmake's logic.
+#endif
         { "soniccd", "Sonic CD" },
     };
     return catalogue;
@@ -49,6 +52,8 @@ std::string RetroGame::ModeDescription() const
 {
     const bool hasOrigins = origins.state == PackState::Ready;
     const bool hasClassic = classic.state == PackState::Ready;
+    if (info.v5)
+        return hasOrigins ? "Sonic Origins (game logic in progress; sound from Sonic Origins audio, once converted)" : "Not installed";
     if (hasOrigins && hasClassic)
         return "Sonic Origins, sound from the classic release";
     if (hasOrigins)
@@ -94,7 +99,7 @@ std::string RetroLibrary::UsbPackFolder(const std::string &mountPoint)
     return mountPoint + "/" + kUsbFolderName + "/" + kPackFolderName;
 }
 
-PackState RetroLibrary::Inspect(const std::string &path, char *version)
+PackState RetroLibrary::Inspect(const std::string &path, char *version, bool v5)
 {
     if (version)
         *version = 0;
@@ -113,6 +118,13 @@ PackState RetroLibrary::Inspect(const std::string &path, char *version)
         return RsdkPack::LooksLikeOldV3Pack(path) ? PackState::Unsupported : PackState::Invalid;
     if (header[4] != 'v')
         return PackState::Invalid;
+    if (v5) { // Sonic 3 & Knuckles: Sonic Origins' RSDKv5U pack.
+        if (header[5] != '5')
+            return PackState::Invalid;
+        if (version)
+            *version = '5';
+        return PackState::Ready;
+    }
 
     switch (header[5]) {
         case '3':
@@ -125,7 +137,7 @@ PackState RetroLibrary::Inspect(const std::string &path, char *version)
     }
 }
 
-void RetroLibrary::FindPack(const std::vector<std::pair<std::string, bool>> &folders, const std::string &fileName, RetroPack *pack)
+void RetroLibrary::FindPack(const std::vector<std::pair<std::string, bool>> &folders, const std::string &fileName, RetroPack *pack, bool v5)
 {
     for (const auto &folder : folders) {
         const std::string path = folder.first + "/" + fileName;
@@ -136,8 +148,8 @@ void RetroLibrary::FindPack(const std::vector<std::pair<std::string, bool>> &fol
         pack->path  = path;
         pack->size  = Storage::FileSize(path);
         pack->onUsb = folder.second;
-        pack->state      = Inspect(path, &pack->version);
-        pack->standalone = pack->state == PackState::Ready && RsdkPack::HasEngineBytecode(path);
+        pack->state      = Inspect(path, &pack->version, v5);
+        pack->standalone = pack->state == PackState::Ready && (v5 || RsdkPack::HasEngineBytecode(path));
         return;
     }
 }
@@ -179,6 +191,8 @@ int RetroLibrary::ApplyPendingPacks() const
     }
     for (const RetroGameInfo &info : RetroCatalogue()) {
         for (const RetroEdition edition : { RetroEdition::Origins, RetroEdition::Classic }) {
+            if (info.v5 && edition == RetroEdition::Classic)
+                continue; // An RSDKv5 game has only its Sonic Origins pack.
             const std::string fileName = PackFileName(info.id, edition);
             for (const std::string &folder : folders) {
                 const std::string target  = folder + "/" + fileName;
@@ -186,7 +200,7 @@ int RetroLibrary::ApplyPendingPacks() const
                 std::error_code ec;
                 if (!std::filesystem::exists(pending, ec))
                     continue;
-                if (Inspect(pending, nullptr) != PackState::Ready) {
+                if (Inspect(pending, nullptr, info.v5) != PackState::Ready) {
                     std::filesystem::remove(pending, ec);
                     continue;
                 }
@@ -216,8 +230,9 @@ std::vector<RetroGame> RetroLibrary::Scan() const
     for (const RetroGameInfo &info : RetroCatalogue()) {
         RetroGame game;
         game.info = info;
-        FindPack(folders, PackFileName(info.id, RetroEdition::Origins), &game.origins);
-        FindPack(folders, PackFileName(info.id, RetroEdition::Classic), &game.classic);
+        FindPack(folders, PackFileName(info.id, RetroEdition::Origins), &game.origins, info.v5);
+        if (!info.v5)
+            FindPack(folders, PackFileName(info.id, RetroEdition::Classic), &game.classic);
         games.push_back(game);
     }
     return games;
