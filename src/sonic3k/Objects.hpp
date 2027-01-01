@@ -818,6 +818,8 @@ void Water_UsePalette(uint8 bank);
 std::int32_t *Water_Level();
 std::int32_t Water_TargetLevel();
 void Water_RunHeightTrigger(uint8 *water);
+/** The update of a Water out of its turn. */
+void Water_RunEntity(uint8 *water);
 void Water_MoveTo(std::int32_t target, std::int32_t speed);
 // The underwater palette's draw-group hooks, for a stage setup to register.
 

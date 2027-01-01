@@ -11,6 +11,7 @@
 #include "icz_setup.hpp"
 #include "icz_swing.hpp"
 #include "icz_trampoline.hpp"
+#include "lbz_setup.hpp"
 
 namespace s3k {
 
@@ -46,6 +47,8 @@ void FarLines(ScanlineInfo *lines) { Lines(lines, 0, ic::kFarBelow); }
 
 void RawGlue::layer_scanline(int i, std::uint64_t callback)
 {
+    if (s3k_lbz::is_space_scan(callback)) // Launch Base 2's are not made yet: the layer keeps its usual lines
+        return;
     if (TileLayer *layer = RSDK.GetTileLayer(static_cast<uint16>(i)))
         layer->scanlineCallback = callback == ic::kScanNear ? NearLines : callback == ic::kScanFar ? FarLines : PlainLines;
 }

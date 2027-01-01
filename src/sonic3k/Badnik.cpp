@@ -213,12 +213,13 @@ struct BreakGlue : TouchGlue {
     }
 };
 
-/** The two kinds of the zone's animals: Hydrocity's, Marble Garden's and Carnival Night's are in the Animals' static (HCZ.cpp, MGZ.cpp, CNZ.cpp, ICZ.cpp), Angel Island's here. */
+/** The two kinds of the zone's animals: Hydrocity's, Marble Garden's and Carnival Night's are in the Animals' static (HCZ.cpp, MGZ.cpp, CNZ.cpp, ICZ.cpp, LBZ.cpp), Angel Island's here. */
 const std::int32_t *ZoneAnimals()
 {
     static const std::int32_t angelIsland[2] = { 0, 5 };
     const bool own = RSDK.CheckSceneFolder("3K_HCZ1") || RSDK.CheckSceneFolder("3K_HCZ2") || RSDK.CheckSceneFolder("3K_MGZ")
-                     || RSDK.CheckSceneFolder("3K_CNZ") || RSDK.CheckSceneFolder("3K_ICZ1") || RSDK.CheckSceneFolder("3K_ICZ2");
+                     || RSDK.CheckSceneFolder("3K_CNZ") || RSDK.CheckSceneFolder("3K_ICZ1") || RSDK.CheckSceneFolder("3K_ICZ2")
+                     || RSDK.CheckSceneFolder("3K_LBZ1") || RSDK.CheckSceneFolder("3K_LBZ2");
     return own && Animals ? reinterpret_cast<const std::int32_t *>(Animals_StaticFields() + 8) : angelIsland;
 }
 

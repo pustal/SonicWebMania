@@ -43,6 +43,8 @@
 #include "icz_ice.hpp"
 #include "icz_intro.hpp"
 #include "icz_setup.hpp"
+#include "lbz_doors.hpp"
+#include "lbz_setup.hpp"
 #include "hcz_badniks.hpp"
 #include "hcz_bars.hpp"
 #include "hcz_flood.hpp"
@@ -300,7 +302,8 @@ s3k_player_super::SuperContext SuperScene()
     c.music_258    = *Music_RestartTrack();
     c.second_bank  = Water != nullptr;
     for (int bank = 0; bank < 2; ++bank) c.palettes.sonic[bank] = c.palettes.sonic_hyper[bank] = kSuperSonicColours[bank];
-    if (RSDK.CheckSceneFolder("3K_HCZ1") || RSDK.CheckSceneFolder("3K_HCZ2") || RSDK.CheckSceneFolder("3K_CNZ"))
+    if (RSDK.CheckSceneFolder("3K_HCZ1") || RSDK.CheckSceneFolder("3K_HCZ2") || RSDK.CheckSceneFolder("3K_CNZ")
+        || RSDK.CheckSceneFolder("3K_LBZ1") || RSDK.CheckSceneFolder("3K_LBZ2"))
         c.palettes.sonic[1] = c.palettes.sonic_hyper[1] = kSuperSonicColours[2];
     for (int i = 0; i < 3; ++i) c.palettes.sonic_index[i] = static_cast<std::uint8_t>(2 + i);
     return c;
@@ -1606,6 +1609,8 @@ void Glue::Dispatch(std::uint64_t callback)
             s3k_icz::sliding_state(s3k_raw::Ent{ e }, moves);
             break;
         }
+        case s3k_lbz::kBlown: s3k_lbz::blown_state(s3k_raw::Ent{ e }); break;     // from one ExhaustPort to the next
+        case s3k_lbz::kLanding: s3k_lbz::landing_state(s3k_raw::Ent{ e }); break; // on the way into Launch Base
         case s3k_icz::kPlayerFrozen: s3k_icz::frozen_state(s3k_raw::Ent{ e }); break; // in the ice of a FrostBlower
         case s3k_icz::kPlayerFalls:
         case s3k_icz::kPlayerThrown:
@@ -2338,6 +2343,7 @@ void RegisterObjects()
     MGZ_Register();
     CNZ_Register();
     ICZ_Register();
+    LBZ_Register();
     Cylinder_Register();
     ThreePath_Register();
     S3K_AIZSetup_Register();

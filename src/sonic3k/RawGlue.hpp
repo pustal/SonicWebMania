@@ -492,6 +492,8 @@ struct RawGlue {
     void play_last(int sfx) { RSDK.PlaySfx(static_cast<uint16>(sfx), false, 0xfe); }
     /** No class of this game swings a hammer yet. */
     bool hammer(Ent, s3k_raw::Box) { return false; }
+    Ent hammer_owner() { return entity(0); }
+    void run_water(Ent e) { Water_RunEntity(e.p); }
     void movement(Ent e, s3k_raw::Box outer, s3k_raw::Box inner)
     {
         Hitbox o{ outer.left, outer.top, outer.right, outer.bottom }, i{ inner.left, inner.top, inner.right, inner.bottom };
@@ -570,6 +572,9 @@ void CNZ_Register();
 
 /** Icecap (ICZ.cpp): S3K_ICZSetup, BGSwitch and S3K_ICZ1Intro. */
 void ICZ_Register();
+
+/** Launch Base (LBZ.cpp): S3K_LBZSetup, ExhaustPort, DoorTrigger, ReversingDoor and LBZFlamethrower. */
+void LBZ_Register();
 
 /** The flight to Angel Island and Knuckles there (AIZIntro.cpp): Tornado and Emerald. */
 void AIZIntro_Register();

@@ -33,6 +33,7 @@ constexpr std::uint64_t kHCZSpeedUp = 0x14b3a0, kHCZSlowDown = 0x14b260; // S3K_
 constexpr std::uint64_t kMGZSpeedUp = 0x172530, kMGZSlowDown = 0x1723e0; // S3K_MGZSetup's
 constexpr std::uint64_t kCNZSpeedUp = 0x113d80, kCNZSlowDown = 0x113c50; // S3K_CNZSetup's
 constexpr std::uint64_t kICZSpeedUp = 0x228800, kICZSlowDown = 0x2286b0; // S3K_ICZSetup's
+constexpr std::uint64_t kLBZSpeedUp = 0x22e9f0, kLBZSlowDown = 0x22e8a0; // S3K_LBZSetup's
 
 mu::MusicScene &Scene()
 {
@@ -292,6 +293,8 @@ void Music_RunSpeedState(std::uint64_t callback)
         mu::cnz_music_speed(core, Scene(), callback == kCNZSpeedUp, Zone ? Zone->act : 0, glue);
     if (callback == kICZSpeedUp || callback == kICZSlowDown)
         mu::icz_music_speed(core, Scene(), callback == kICZSpeedUp, Zone ? Zone->act : 0, glue);
+    if (callback == kLBZSpeedUp || callback == kLBZSlowDown)
+        mu::lbz_music_speed(core, Scene(), callback == kLBZSpeedUp, Zone ? Zone->act : 0, glue);
     if (callback != kSpeedUp && callback != kSlowDown)
         return;
     mu::aiz_music_speed(core, Scene(), callback == kSpeedUp, Zone ? Zone->act : 0, S3K_SceneGlobals().fire.aiz_flag, glue);

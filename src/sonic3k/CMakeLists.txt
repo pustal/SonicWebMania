@@ -30,6 +30,7 @@ add_library(swm_sonic3k STATIC
     ICZ.cpp
     InvincibleStars.cpp
     ItemBox.cpp
+    LBZ.cpp
     MGZ.cpp
     Meramora.cpp
     Music.cpp

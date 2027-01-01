@@ -528,6 +528,14 @@ void Water_RunHeightTrigger(uint8 *water)
     sw::state_height_trigger(glue.Self(water), Water->body, glue);
 }
 
+void Water_RunEntity(uint8 *water)
+{
+    Entity *self      = SceneInfo->entity;
+    SceneInfo->entity = reinterpret_cast<Entity *>(water);
+    Water_Update();
+    SceneInfo->entity = self;
+}
+
 void Water_UsePalette(uint8 bank)
 {
     if (!Water || !Zone)

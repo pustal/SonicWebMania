@@ -15,6 +15,7 @@
 #include "cnz_act2.hpp"
 #include "cnz_setup.hpp"
 #include "icz_setup.hpp"
+#include "lbz_setup.hpp"
 #include "hcz_flood.hpp"
 #include "mgz_act2.hpp"
 #include "mgz_setup.hpp"
@@ -61,6 +62,8 @@ uint16 ZoneSprites(const char *file)
         folder = "3K_CNZ/";
     if (RSDK.CheckSceneFolder("3K_ICZ1") || RSDK.CheckSceneFolder("3K_ICZ2"))
         folder = "3K_ICZ/";
+    if (RSDK.CheckSceneFolder("3K_LBZ1") || RSDK.CheckSceneFolder("3K_LBZ2"))
+        folder = "3K_LBZ/";
     return RSDK.LoadSpriteAnimation((std::string(folder) + file).c_str(), SCOPE_STAGE);
 }
 
@@ -113,18 +116,26 @@ Static RawGlue::st(Cls c)
         debris.u16(fr::kSpritesFile) = debris.u16(fr::kSpritesUsed) = ZoneSprites("Debris.bin");
         return debris;
     }
-    if (c == kExplosion) { // to read: the sound of something destroyed
+    if (c == kExplosion) { // to read: the sprites and the sound of something destroyed
         static std::int32_t fields[0x14 / 4];
         const Static explosions{ reinterpret_cast<uint8 *>(fields) };
+        explosions.u16(4)    = Explosion ? Explosion->aniFrames : static_cast<uint16>(-1);
         explosions.u16(0x10) = Explosion ? Explosion->sfxDestroy : static_cast<uint16>(-1);
         return explosions;
     }
-    if (c == kItemBox) { // to read: the sprites and the box
+    if (c == kShield) { // to read: the sound of the fire
+        static std::int32_t fields[0x18 / 4];
+        const Static shields{ reinterpret_cast<uint8 *>(fields) };
+        shields.u16(0x12) = Shield ? Shield->sfxFireDash : static_cast<uint16>(-1);
+        return shields;
+    }
+    if (c == kItemBox) { // to read: the sprites, the box and the sound
         static std::int32_t fields[0x1c / 4];
         const Static boxes{ reinterpret_cast<uint8 *>(fields) };
         if (ItemBox)
             std::memcpy(boxes.at(4), &ItemBox->hitboxItemBox, sizeof(Hitbox));
         boxes.u16(0x18) = ItemBox ? ItemBox->aniFrames : static_cast<uint16>(-1);
+        boxes.u16(0x1a) = ItemBox ? ItemBox->sfxDestroy : static_cast<uint16>(-1);
         return boxes;
     }
     if (c == kSpring) { // to read: the sound
@@ -524,6 +535,9 @@ void RawGlue::run_trigger(std::uint64_t callback, Ent e)
         case s3k_icz::kTriggerMusic:
         case s3k_icz::kTriggerNextAct:
         case s3k_icz::kTriggerOut: s3k_icz::trigger(callback, *this); break;
+        case s3k_lbz::kTriggerWalls:
+        case s3k_lbz::kTriggerLand:
+        case s3k_lbz::kTriggerFall: s3k_lbz::trigger(callback, *this); break;
         case gt::kNextLevel:
             gt::next_level(e, *this);
             // The players fall for the fade's 103 frames, longer than the bounds are deep below Angel Island: on the way to
