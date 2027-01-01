@@ -96,6 +96,7 @@ enum Cls : int {
     kPenPen, kUni, kTrampoline, kFreezerMobile,
     kLBZSetup, kExhaustPort, kDoorTrigger, kLBZFlamethrower, kReversingDoor,
     kSlapLauncher, kTeacup, kPneumaticTube, kZipline,
+    kKeroppo, kLaser, kMoeve, kDenden,
     kClassCount
 };
 

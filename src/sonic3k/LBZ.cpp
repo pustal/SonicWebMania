@@ -2,6 +2,7 @@
 #include "RawGlue.hpp"
 #include "EntityLayout.hpp"
 
+#include "lbz_badniks.hpp"
 #include "lbz_rides.hpp"
 #include "lbz_setup.hpp"
 
@@ -115,6 +116,42 @@ void LBZ_Register()
             RSDK.SetEditableVar(VAR_INT32, "offRight", id, lb::kZipRight);
         },
         nullptr);
+    RegisterRaw<0xc8>(
+        kKeroppo, "Keroppo", lb::kKeroStatic, [] { lb::kero_update(RawSelf(), w); }, nullptr, [] { lb::kero_draw(RawSelf(), w); },
+        [](void *data) { lb::kero_create(RawSelf(), static_cast<int>(Data(data)), w); }, [] { lb::kero_stage_load(w); },
+        [] {
+            const uint8 id = Id(kKeroppo);
+            RSDK.SetEditableVar(VAR_INT8, "type", id, lb::kKeroKind);
+            RSDK.SetEditableVar(VAR_UINT8, "startDir", id, lb::kKeroWay);
+            RSDK.SetEditableVar(VAR_UINT8, "orbCount", id, lb::kKeroOrbs);
+            RSDK.SetEditableVar(VAR_INT8, "speed", id, lb::kKeroSpeed);
+        },
+        nullptr);
+    RegisterRaw<0xe0>(
+        kLaser, "Laser", lb::kLaserStatic, [] { lb::laser_update(RawSelf(), w); }, nullptr, [] { lb::laser_draw(RawSelf(), w); },
+        [](void *) { lb::laser_create(RawSelf(), w); }, [] { lb::laser_stage_load(w); },
+        [] {
+            const uint8 id = Id(kLaser);
+            RSDK.SetEditableVar(VAR_INT32, "range", id, lb::kLaserRange);
+            RSDK.SetEditableVar(VAR_UINT8, "startDir", id, lb::kLaserWay);
+        },
+        nullptr);
+    RegisterRaw<0xd8>(
+        kMoeve, "Moeve", lb::kGullStatic, [] { lb::gull_update(RawSelf(), w); }, nullptr, [] { lb::gull_draw(RawSelf(), w); },
+        [](void *) { lb::gull_create(RawSelf(), w); }, [] { lb::gull_stage_load(w); },
+        [] {
+            const uint8 id = Id(kMoeve);
+            RSDK.SetEditableVar(VAR_INT8, "type", id, lb::kGullKind);
+            RSDK.SetEditableVar(VAR_UINT8, "startDir", id, lb::kGullWay);
+            RSDK.SetEditableVar(VAR_VECTOR2, "targetOff", id, lb::kGullOffset);
+            RSDK.SetEditableVar(VAR_VECTOR2, "speedCap", id, lb::kGullSpeed);
+        },
+        nullptr);
+    RegisterRaw<0x160>(
+        kDenden, "Denden", lb::kSnailStatic, [] { lb::snail_update(RawSelf(), w); }, nullptr, [] { lb::snail_draw(RawSelf(), w); },
+        [](void *) { lb::snail_create(RawSelf(), w); }, [] { lb::snail_stage_load(w); },
+        [] { RSDK.SetEditableVar(VAR_UINT8, "startDir", Id(kDenden), lb::kSnailWay); },
+        [](ObjectRaw *object) { KeepHeader(object, lb::snail_static_load); });
 }
 
 } // namespace s3k

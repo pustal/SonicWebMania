@@ -144,6 +144,12 @@ Static RawGlue::st(Cls c)
         springs.u16(6) = Spring ? Spring->sfxSpring : static_cast<uint16>(-1);
         return springs;
     }
+    if (c == kFXAniTiles) { // to read: the sprites
+        static std::int32_t fields[8 / 4];
+        const Static tiles{ reinterpret_cast<uint8 *>(fields) };
+        tiles.u16(4) = FXAniTiles ? FXAniTiles->aniFrames : static_cast<uint16>(-1);
+        return tiles;
+    }
     if (c == kPlatformClass) { // to read: the class, the sprites and the sounds
         static std::int32_t fields[0x40 / 4];
         const Static platforms{ reinterpret_cast<uint8 *>(fields) };
