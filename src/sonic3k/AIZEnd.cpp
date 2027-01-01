@@ -11,6 +11,8 @@
 #include "egg_mobile.hpp"
 #include "flame_mobile.hpp"
 #include "generic_trigger.hpp"
+#include "lbz_act_end.hpp"
+#include "lbz_egg_mobile.hpp"
 
 namespace s3k {
 
@@ -62,6 +64,23 @@ void GenericTrigger_Serialize()
     RSDK.SetEditableVar(VAR_BOOL, "allPlayers", id, 0x6c);
 }
 
+// Types 2 and 3 are those of Launch Base.
+void EggMobile_Update()
+{
+    const Ent e = RawSelf();
+    if (s3k_lbz::is_lift(e))
+        s3k_lbz::lift_update(e, w);
+    else
+        em::update(e, w);
+}
+void EggMobile_Create(void *)
+{
+    const Ent e = RawSelf();
+    if (s3k_lbz::is_lift(e))
+        s3k_lbz::lift_create(e, w);
+    else
+        em::create(e, w);
+}
 void EggMobile_Serialize()
 {
     const uint8 id = Id(kEggMobile);
@@ -89,6 +108,8 @@ void Knuckles_Update()
         ai::knux_update(e, w);
     else if (e.u8(ae::kType) == 3 || e.u8(ae::kType) == 4)
         s3k_cnz::knux_update(e, w);
+    else if (s3k_lbz::is_end_knux(e))
+        s3k_lbz::knux_update(e, w);
     else
         ae::update(e, w);
 }
@@ -99,8 +120,18 @@ void Knuckles_Create(void *)
         ai::knux_create(e, w);
     else if (e.u8(ae::kType) == 3 || e.u8(ae::kType) == 4)
         s3k_cnz::knux_create(e, w);
+    else if (s3k_lbz::is_end_knux(e))
+        s3k_lbz::knux_create(e, w);
     else
         ae::create(e, w);
+}
+void Knuckles_Draw()
+{
+    const Ent e = RawSelf();
+    if (s3k_lbz::is_end_knux(e))
+        s3k_lbz::knux_draw(e, w);
+    else
+        ae::draw(e, w);
 }
 void Knuckles_Serialize()
 {
@@ -160,15 +191,15 @@ void AIZEnd_Register()
         [](void *) { fm::create(RawSelf(), w); }, [] { fm::stage_load(w); }, nullptr,
         [](ObjectRaw *object) { KeepHeader(object, fm::static_load); });
     RegisterRaw<0x148>(
-        kEggMobile, "EggMobile", 0x32, [] { em::update(RawSelf(), w); }, nullptr, [] { em::draw(RawSelf(), w); },
-        [](void *) { em::create(RawSelf(), w); }, [] { em::stage_load(w); }, EggMobile_Serialize,
+        kEggMobile, "EggMobile", 0x32, EggMobile_Update, nullptr, [] { em::draw(RawSelf(), w); },
+        EggMobile_Create, [] { em::stage_load(w); }, EggMobile_Serialize,
         [](ObjectRaw *object) { KeepHeader(object, em::static_load); }, [] { em::late_update(RawSelf(), w); });
     RegisterRaw<0x1e0>(
         kCapsule, "Capsule", 0x54, [] { ca::update(RawSelf(), w); }, [] { ca::static_update(w.st(kCapsule)); },
         [] { ca::draw(RawSelf(), w); }, Capsule_Create, [] { ca::stage_load(w); }, Capsule_Serialize,
         [](ObjectRaw *object) { KeepHeader(object, ca::static_load); });
     RegisterRaw<0x118>(
-        kKnuckles, "Knuckles", 0x34, Knuckles_Update, nullptr, [] { ae::draw(RawSelf(), w); }, Knuckles_Create, [] { ae::stage_load(w); }, Knuckles_Serialize,
+        kKnuckles, "Knuckles", 0x34, Knuckles_Update, nullptr, Knuckles_Draw, Knuckles_Create, [] { ae::stage_load(w); }, Knuckles_Serialize,
         [](ObjectRaw *object) { KeepHeader(object, ae::static_load); });
     RegisterRaw<0x2e8>(
         kCutsceneSeq, "CutsceneSeq", 0x4, nullptr, nullptr, nullptr, [](void *) { ae::sequence_create(RawSelf(), w); }, nullptr, nullptr,

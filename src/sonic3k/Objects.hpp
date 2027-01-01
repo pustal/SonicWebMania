@@ -1205,7 +1205,10 @@ bool MGZ_RunPlatform(uint8 *platform, std::uint64_t callback);
 bool CNZ_RunPlatform(uint8 *platform, std::uint64_t callback);
 /** The states of an IceColumn and an IceBlock (ICZ.cpp). */
 bool ICZ_RunPlatform(uint8 *platform, std::uint64_t callback);
+/** The states of a PneumaticTube, and a column of Launch Base's building as it falls (LBZ.cpp). */
 bool LBZ_RunPlatform(uint8 *platform, std::uint64_t callback);
+/** The state of a CollapsingPlatform, which breaks it. */
+void CollapsingPlatform_Run(uint8 *platform);
 /** The other places of a swing (Platform type 23), made with it. */
 void ICZ_SwingParts(uint8 *platform, int frame);
 void Player_CarryLeader(uint8 *tails);
@@ -1235,6 +1238,9 @@ void ICZ_ActGoOn();
 /** Act 2's, as FreezerMobile's results are over. */
 constexpr std::uint64_t kICZAct2End = 0x228500;
 void ICZ_Act2End();
+/** Launch Base Act 1's end. */
+constexpr std::uint64_t kLBZActEnd = 0x22e780;
+void LBZ_ActEnd();
 /** One of the steps of Carnival Night's cutscenes; @p done, whether it is through. */
 bool CNZ_RunStep(uint8 *sequence, std::uint64_t step, bool &done);
 /** The sequence as Icecap begins (ICZ.cpp). */

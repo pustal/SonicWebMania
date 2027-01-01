@@ -2,6 +2,7 @@
 #include "RawGlue.hpp"
 #include "EntityLayout.hpp"
 
+#include "lbz_act_end.hpp"
 #include "lbz_badniks.hpp"
 #include "lbz_rides.hpp"
 #include "lbz_setup.hpp"
@@ -23,11 +24,17 @@ std::uint64_t Data(void *data) { return static_cast<std::uint64_t>(static_cast<s
 bool LBZ_RunPlatform(uint8 *platform, std::uint64_t callback)
 {
     const Ent e{ platform };
+    if (callback == lb::kColumnFalls) {
+        lb::column_falls(e, w);
+        return true;
+    }
     if (!w.is(e, kPneumaticTube) || !lb::is_tube_state(callback))
         return false;
     lb::tube_state(e, callback, w);
     return true;
 }
+
+void LBZ_ActEnd() { lb::act_end(w); }
 
 void LBZ_Register()
 {
@@ -152,6 +159,20 @@ void LBZ_Register()
         [](void *) { lb::snail_create(RawSelf(), w); }, [] { lb::snail_stage_load(w); },
         [] { RSDK.SetEditableVar(VAR_UINT8, "startDir", Id(kDenden), lb::kSnailWay); },
         [](ObjectRaw *object) { KeepHeader(object, lb::snail_static_load); });
+    RegisterRaw<0x1e0>(
+        kTwinHammer, "TwinHammer", lb::kHamStatic, [] { lb::ham_update(RawSelf(), w); }, [] { lb::ham_static_update(w); },
+        [] { lb::ham_draw(RawSelf(), w); }, [](void *) { lb::ham_create(RawSelf(), w); }, [] { lb::ham_stage_load(w); },
+        [] { RSDK.SetEditableVar(VAR_INT16, "offset", Id(kTwinHammer), lb::kHamOffset); },
+        [](ObjectRaw *object) { KeepHeader(object, lb::ham_static_load); });
+    RegisterRaw<0x250>(
+        kLatchCrate, "LatchCrate", 0x8, [] { lb::crate_update(RawSelf(), w); }, nullptr, [] { lb::crate_draw(RawSelf(), w); },
+        [](void *data) { lb::crate_create(RawSelf(), Data(data), w); }, [] { lb::crate_stage_load(w); },
+        [] {
+            const uint8 id = Id(kLatchCrate);
+            RSDK.SetEditableVar(VAR_BOOL, "setOpen", id, lb::kCrateOpen);
+            RSDK.SetEditableVar(VAR_BOOL, "isSolid", id, lb::kCrateSolid);
+        },
+        nullptr);
 }
 
 } // namespace s3k

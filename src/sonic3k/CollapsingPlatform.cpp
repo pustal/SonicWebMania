@@ -144,6 +144,7 @@ struct Glue {
         if (i == npiece - 1)
             --npiece;
     }
+    void piece_gone(cp::PieceEntity &p);
     void draw_line(int x1, int y1, int x2, int y2, int color, int alpha, int ink, bool screen)
     {
         RSDK.DrawLine(x1, y1, x2, y2, static_cast<uint32>(color), alpha, ink, screen);
@@ -208,8 +209,25 @@ void Glue::run_state(cp::CollapsingEntity &e, std::uint64_t cb)
     switch (cb) {
         case cp::kStateLeft: cp::collapse(e, *currentContext, *this, false); break;
         case cp::kStateRight: cp::collapse(e, *currentContext, *this, true); break;
+        case cp::kStateType2: cp::collapse_middle(e, *this); break;
+        case cp::kStateGone: cp::collapse_gone(e, *this); break;
         default: break;
     }
+}
+
+/** A piece takes its tile out of the layer and is gone. */
+void Glue::piece_gone(cp::PieceEntity &p)
+{
+    uint8 *raw              = pieceRaw[&p - pieces];
+    const cp::PieceStatic s = PStatic();
+    Glue glue;
+    glue.self  = raw;
+    glue.piece = &p;
+    glue.ps    = &s;
+    glue.c     = currentContext;
+    s3k_player::state_run(p.state, p, glue);
+    RSDK.ResetEntity(raw, TYPE_BLANK, nullptr);
+    --npiece;
 }
 
 // ---- CollapsingPlatform ----
@@ -627,6 +645,19 @@ void BreakableWall_StaticLoad(void *)
 }
 
 } // namespace
+
+void CollapsingPlatform_Run(uint8 *raw)
+{
+    cp::CollapsingEntity e;
+    Load(e, raw);
+    const cp::CollapsingContext c = Context();
+    currentContext                = &c;
+    Glue glue;
+    glue.self     = raw;
+    glue.platform = &e;
+    s3k_player::state_run(e.state, e, glue);
+    Store(e, raw);
+}
 
 void BreakableWall_Break(uint8 *raw, int32 side)
 {

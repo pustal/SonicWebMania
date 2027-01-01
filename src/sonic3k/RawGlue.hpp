@@ -153,6 +153,14 @@ struct RawGlue {
     }
 
     void play(int sfx) { RSDK.PlaySfx(static_cast<uint16>(sfx), false, 0xff); }
+    void run_ledge(Ent e) { CollapsingPlatform_Run(e.p); }
+    /** For how long an animation's first frame is shown. */
+    int frame_duration(int frames, int animation)
+    {
+        Animator sprite = {};
+        RSDK.SetSpriteAnimation(static_cast<uint16>(frames), static_cast<uint16>(animation), &sprite, true, 0);
+        return sprite.frameDuration;
+    }
     int play_loop(int sfx, int loop) { return RSDK.PlaySfx(static_cast<uint16>(sfx), loop, 0xff); }
     void stop(int sfx) { RSDK.StopSfx(static_cast<uint16>(sfx)); }
     void set_channel(int channel, float volume, float pan, float speed)

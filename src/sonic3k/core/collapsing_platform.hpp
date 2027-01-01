@@ -13,7 +13,7 @@ using s3k_player::state_set;
 
 // The collapse states, by type (Create's table; type 0 and any above 9 the left one).
 constexpr std::uint64_t kStateLeft = 0x193430, kStateRight = 0x1936b0, kStateType2 = 0x1931d0,
-                        kStateType3 = 0x1935e0, kStateType4 = 0x193610, kStateType5 = 0x193660,
+                        kStateGone = 0x193020, kStateType3 = 0x1935e0, kStateType4 = 0x193610, kStateType5 = 0x193660,
                         kStateType7 = 0x192d20, kStateType8 = 0x192d30, kStateType9 = 0x193870;
 // BreakableWall's piece states.
 constexpr std::uint64_t kPieceWait = 0x18cc50, kPieceFall = 0x18cbb0, kPieceDraw = 0x18c890;
@@ -263,8 +263,9 @@ inline void create(CollapsingEntity& e, const void* data, const CollapsingStatic
     state_set(e.state, st);
 }
 
-template <class Engine>
-inline void collapse(CollapsingEntity& e, const CollapsingContext&, Engine& eng, bool right) {
+// One piece per tile, row by row; waits(column, row) is its time, and done(piece) what follows.
+template <class Engine, class Waits, class Done>
+inline void make_pieces(CollapsingEntity& e, Engine& eng, Waits waits, Done done) {
     using namespace detail;
     const std::int32_t tx = (e.x >> 20)-(e.size_x >> 21);
     const std::int32_t ty = (e.y >> 20)-(e.size_y >> 21);
@@ -283,16 +284,39 @@ inline void collapse(CollapsingEntity& e, const CollapsingContext&, Engine& eng,
                 p.draw_group = e.draw_group;
                 p.tile_x = add(i, tx);
                 p.tile_y = add(j, ty);
-                std::int32_t col = right ? sub(sar(e.size_x, e.shift) >> 20, sar(i, e.shift)) : sar(i, e.shift);
-                std::int32_t n = add(sub(add(col, col), sar(j, e.shift)), e.size_y >> 20);
-                n = add(add(n, n), n);
-                p.timer = static_cast<std::int32_t>(static_cast<float>(n)*e.fall_factor);
-                eng.piece_done(p);
+                p.timer = waits(i, j);
+                done(p);
             }
         }
         px = sub(px, e.size_x);
         py = add(py, 0x100000);
     }
+}
+template <class Engine>
+inline void collapse(CollapsingEntity& e, const CollapsingContext&, Engine& eng, bool right) {
+    using namespace detail;
+    make_pieces(e, eng, [&](std::int32_t i, std::int32_t j) {
+        const std::int32_t col = right ? sub(sar(e.size_x, e.shift) >> 20, sar(i, e.shift)) : sar(i, e.shift);
+        const std::int32_t n = add(sub(add(col, col), sar(j, e.shift)), e.size_y >> 20);
+        return static_cast<std::int32_t>(static_cast<float>(add(add(n, n), n))*e.fall_factor);
+    }, [&](PieceEntity& p) { eng.piece_done(p); });
+}
+template <class Engine>
+inline void collapse_middle(CollapsingEntity& e, Engine& eng) {
+    using namespace detail;
+    const std::int32_t columns = sar(e.size_x, e.shift) >> 20, rows = sar(e.size_y, e.shift) >> 20, middle = columns >> 1;
+    make_pieces(e, eng, [&](std::int32_t i, std::int32_t j) {
+        const std::int32_t column = sar(i, e.shift), away = column<middle ? middle-column : column-middle;
+        const std::int32_t n = add(sub(add(away, away), sar(j, e.shift)), rows);
+        std::int32_t wait = add(add(n, n), n);
+        if (!(columns & 1)&&column<middle) wait -= 6;   // the two in the middle of an even number go together
+        return static_cast<std::int32_t>(static_cast<float>(wait)*e.fall_factor);
+    }, [&](PieceEntity& p) { eng.piece_done(p); });
+}
+// the tiles are gone at once.
+template <class Engine>
+inline void collapse_gone(CollapsingEntity& e, Engine& eng) {
+    make_pieces(e, eng, [](std::int32_t, std::int32_t) { return 0; }, [&](PieceEntity& p) { eng.piece_gone(p); });
 }
 
 template <class Engine>

@@ -15,6 +15,7 @@
 #include "cnz_act2.hpp"
 #include "cnz_setup.hpp"
 #include "icz_setup.hpp"
+#include "lbz_act_end.hpp"
 #include "lbz_setup.hpp"
 #include "hcz_flood.hpp"
 #include "mgz_act2.hpp"
@@ -198,6 +199,7 @@ uint16 RawGlue::id(Cls c)
         case kSpikes: return of(Spikes);
         case kSpring: return of(Spring);
         case kFXTileModifier: return of(FXTileModifier);
+        case kFXFade: return of(FXFade);
         default: return of(RawStatics[c]);
     }
 }
@@ -401,6 +403,8 @@ void RawGlue::run_zone_state(Ent)
         ICZ_ActGoOn();
     else if (Zone->actEnd.callback == kICZAct2End)
         ICZ_Act2End();
+    else if (Zone->actEnd.callback == kLBZActEnd)
+        LBZ_ActEnd();
     else
         MGZ_Act2End(Zone->actEnd.callback);
 }
@@ -550,6 +554,9 @@ void RawGlue::run_trigger(std::uint64_t callback, Ent e)
         case s3k_lbz::kTriggerWalls:
         case s3k_lbz::kTriggerLand:
         case s3k_lbz::kTriggerFall: s3k_lbz::trigger(callback, *this); break;
+        case s3k_lbz::kTriggerKnuckles:
+        case s3k_lbz::kTriggerClears:
+        case s3k_lbz::kTriggerBreaks: s3k_lbz::end_trigger(callback, *this); break;
         case gt::kNextLevel:
             gt::next_level(e, *this);
             // The players fall for the fade's 103 frames, longer than the bounds are deep below Angel Island: on the way to

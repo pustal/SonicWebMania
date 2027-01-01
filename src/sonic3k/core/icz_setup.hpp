@@ -84,7 +84,7 @@ template <class W> inline void colours(W& w) {
 
 // --- The background's layers ---
 template <class W> inline void show_layers(std::uint64_t which, W& w) {
-    if (which==0) return;
+    if (which!=kShowIntroFar&&which!=kShowIntroNear&&which!=kShowSkew&&which!=kShowOutside) return;   // none, or Launch Base 2's (not here)
     const Static st = w.st(kICZSetup);
     const int screen = w.st(kBGSwitch).i32(kSwitchScreen);
     if (which==kShowIntroFar||which==kShowIntroNear) {

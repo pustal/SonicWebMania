@@ -42,9 +42,16 @@ template <class W> inline void stage_load(W& w) {
 }
 
 /** The sprites of Eggman, or of the EggRobo against Knuckles. */
-template <class W> inline int eggman(W& w) { return w.st(kEggMobile).u16(w.scene(kScenePlayers)==4 ? 8 : 6); }
+template <class W> inline int eggman(W& w) { return w.st(kEggMobile).u16((w.scene(kScenePlayers) & 0xff)==4 ? 8 : 6); }
 
-template <class W> inline void create(Ent e, W& w) {
+constexpr int kHoverUp = 0x118, kHoverMost = 0x110, kHoverBy = 0x114;
+inline void hover_starts(Ent e) {
+    e.u8(kHoverUp) = 0;
+    e.i32(kHoverMost) = 0xc000;
+    e.i32(kHoverBy) = 0x1000;
+}
+
+template <class W> inline bool create_common(Ent e, W& w) {
     const Static st = w.st(kEggMobile);
     e.i32(0x108) = e.i32(8);
     e.i32(0x10c) = e.i32(0xc);
@@ -55,18 +62,20 @@ template <class W> inline void create(Ent e, W& w) {
     w.anim(e, kEggman, eggman(w), 8, true, 0);
     e.u8(0x57) = w.zone().u8(0x25e);
     e.u8(0x5b) = static_cast<std::uint8_t>(e.u8(0x5b)|1);
-    if (!w.in_game()) return;
+    if (!w.in_game()) return false;
     e.u8(0x54) = 2;
     e.u8(0x5d) = 1;
     e.i32(0x100) = 0x40;
     e.u64(kOwner) = e.address();
     e.u64(0x60) = 0;
     e.u64(0x68) = 0;
-    e.u8(0x118) = 0;   // the hovering of the types without a boss
-    e.i32(0x110) = 0xc000;
-    e.i32(0x114) = 0x1000;
+    hover_starts(e);
     e.u8(0x124) = 0;
-    set_state(e, 0x60, kMain);
+    return true;
+}
+/** For type 0. */
+template <class W> inline void create(Ent e, W& w) {
+    if (create_common(e, w)) set_state(e, 0x60, kMain);
 }
 
 template <class W> inline void main(Ent e, W& w) {
@@ -140,6 +149,13 @@ template <class W> inline void away(Ent e, W& w) {
         default: break;
     }
 }
+template <class W> inline void update_sprites(Ent e, W& w) {
+    w.process(e, kFlame);
+    w.process(e, kEggman);
+    if (e.u64(kHitTimerAt)==0) e.u64(kHitTimerAt) = e.address(kHitTimer);
+    if (e.u64(kBeaten)==0) e.u64(kBeaten) = e.address(kNotBeaten);
+    if (e.u8(kNoEggman)==0) expressions(e, w);
+}
 template <class W> inline void update(Ent e, W& w) {
     if (e.u64(kOwner)==0) {
         w.reset(e);
@@ -147,11 +163,7 @@ template <class W> inline void update(Ent e, W& w) {
     }
     if (e.u64(0x60)!=kMain) away(e, w);
     if (e.i32(kHitTimer)>0) e.i32(kHitTimer) -= 1;
-    w.process(e, kFlame);
-    w.process(e, kEggman);
-    if (e.u64(kHitTimerAt)==0) e.u64(kHitTimerAt) = e.address(kHitTimer);
-    if (e.u64(kBeaten)==0) e.u64(kBeaten) = e.address(kNotBeaten);
-    if (e.u8(kNoEggman)==0) expressions(e, w);
+    update_sprites(e, w);
 }
 template <class W> inline void late_update(Ent e, W& w) {
     if (e.u64(0x60)==kMain&&next_state(e, 0x60)==kMain) main(e, w);
