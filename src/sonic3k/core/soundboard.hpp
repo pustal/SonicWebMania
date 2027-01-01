@@ -56,7 +56,7 @@ template <class W, class C, class U> inline void static_update(Static st, W& w, 
         if (s.on) {
             fade = 0;
             if (on==0) {
-                st.i32(kBoardChannel+4*i) = w.play_loop(s.sfx, static_cast<std::int32_t>(s.loop));
+                st.i32(kBoardChannel+4*i) = w.play_loop(s.sfx, static_cast<std::uint16_t>(s.loop));   // its lower half only, as in the original
                 on = 1;
                 frames = 0;
             }
